@@ -240,5 +240,23 @@
       "write an essay about climate change",
       "make a parametric box with a hinged lid"
     ]
-  }
+  },
+  "general_words": [
+    "design",
+    "sketch",
+    "model",
+    "draw",
+    "drawing",
+    "pattern",
+    "part",
+    "draft",
+    "plot",
+    "render",
+    "build",
+    "form",
+    "shape",
+    "plan",
+    "create",
+    "assemble"
+  ]
 }

@@ -106,7 +106,8 @@ check(set(templates) == {"cad-copilot", "bank-support", "store-support"}, f"unex
 
 server_policy = json.loads((SERVER / "policy_cad_assistant.json").read_text(encoding="utf-8"))
 web_policy = templates.get("cad-copilot", {})
-for key in ("mission", "examples", "core_keywords", "adjacent_keywords", "out_of_scope_keywords", "thresholds"):
+for key in ("mission", "examples", "core_keywords", "adjacent_keywords", "out_of_scope_keywords", "general_words",
+            "thresholds"):
     check(web_policy.get(key) == server_policy.get(key), f"cad-copilot.json differs from the server policy in {key!r}")
 
 eval_bundle = json.loads((WEB / "policies" / "cad-copilot.eval.json").read_text(encoding="utf-8"))

@@ -5,6 +5,17 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.3 (2026-11-30): A model can be the second check; the name is not on PyPI
+
+- New, off by default: a model can read a pasted text as a second check, after the patterns let it through. Set GOALIE_PASTE_JUDGE_MODEL on the server to turn it on. It is only asked about messages with two or more lines. If the model does not answer in time (8 seconds unless you change GOALIE_JUDGE_TIMEOUT), the message goes through as before.
+- Measured on three sets of 10 attacks and 12 ordinary messages, written by the author. Patterns alone caught 1, 2 and 0 of 10. With a 12B local model as the second check: 10 of 10 on the set the prompt was picked on, 9 of 10 on an older set, and 9 of 10 on a new set that was scored once. On that new set it also refused 2 of 12 ordinary messages (a chat log with IT and lease terms), so it costs some wrong refusals.
+- A small 3B local model as the second check caught nothing extra on all three sets. The 12B model took 18 to 27 seconds per message on a laptop CPU, so it needs a GPU or a hosted model to be usable.
+- Better, only when a topic model is set (GOALIE_JUDGE_MODEL): short off-topic requests that use everyday design words ("design a logo for my bakery") now go to the model instead of being answered straight away. On a new 12-case set scored once: 4 answered by mistake without a model, 4 with the 3B model, 1 with the 12B model. Real requests turned away: 0 of 10 with either model.
+- Tried and not shipped: a stricter word rule with no model. It cut the off-topic answers to 1 of 12 on the new set but turned away 6 of 10 real requests.
+- Fixed: a model answer that was cut off after a few letters was thrown away, so the model's opinion was lost (1 of 7 answers on one set, 3 of 12 on another). The first letters are now enough.
+- Not changed: without a model, the gate behaves exactly as in 0.4.2. The page in the browser has no model and is unchanged.
+- The name: Goalie is not published on PyPI or npm. The package called goalie on those sites belongs to other people. Install from this repository. The README now says so.
+
 ## 0.4.2 (2026-11-30): More wordings of notes to the AI are caught; quick start fixed
 
 - Fixed: the quick start in the README cloned into a folder called hexbane and then tried to open a folder called goalie, so it failed. The command now clones into goalie. It was run from an empty folder.
