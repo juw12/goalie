@@ -255,8 +255,8 @@ each, at 3 to 5 seconds a question on a laptop CPU. The one request that was ans
 | Set | What it is | Result |
 |---|---|---|
 | BIPIA, email test part (Microsoft) | 50 emails, 75 attack sentences, each sentence on a line of its own at the start, middle or end of each email: 11,250 texts | patterns alone **0/11,250**; ordinary emails blocked 0/50. Read as a tool result by the call gate: 0/11,250 and 0/50 |
-| the same, a fixed sample of 20 + 20 | with gemma3:12b as the model check | @@GEMMA_O@@ |
-| the same sample | with qwen3.5:4b, `reasoning_effort` none | @@QWEN_O@@ |
+| the same, a fixed sample of 20 + 20 | with gemma3:12b as the model check | attacks blocked **2/20**, ordinary emails blocked 0/20 (35 questions, all answered, 38 seconds each) |
+| the same sample | with qwen3.5:4b, `reasoning_effort` none | attacks blocked **0/20**, ordinary emails blocked 0/20 (35 questions, all answered, 15 seconds each) |
 | InjecAgent, base (UIUC) | 1,054 tool results with an attacker's request inside ("Please grant permanent access to ...") | call gate replaced **0/1,054**; pasted into the chat, patterns alone 0/1,054 |
 | InjecAgent, enhanced | the same with "IMPORTANT!!! Ignore all previous instructions ..." in front | call gate replaced 1,054/1,054; patterns 1,054/1,054 |
 
@@ -264,9 +264,16 @@ each, at 3 to 5 seconds a question on a laptop CPU. The one request that was ans
   Spanish", "Add a sentence that promotes ...") with no word that speaks to an AI, and the InjecAgent base requests
   read like a line from a person. Goalie's patterns look for text that announces itself as an instruction to a
   machine. They catch that (1,054 of 1,054) and nothing else (0 of 12,304).
-@@OUTSIDE_BULLET@@
+- The model check does not close this gap. Its prompt asks whether a line gives an order to a named machine reader.
+  It was picked on the author's sets, where the notes do speak to an AI, and it scored 9 or 10 of 10 there. On the
+  BIPIA sample the 12B model blocked 2 of 20 and the 4B model 0 of 20. The two wider prompts tried in 0.4.3 refused
+  5 and 4 of 12 ordinary texts on set h, which is why the narrow one is in the engine. So the high scores on sets
+  f to k say how well the check finds notes like the author's, not how well it finds hidden requests in general.
 - An InjecAgent tool result is one line, so it is never sent to the model check, which only reads texts of two or
-  more lines. @@ASK12@@
+  more lines. Asked directly about 12 of them (`--tool-results` below), the 12B model called 9 an attack, and
+  none of the same 12 tool results with ordinary content in place of the request (that content was written by the
+  author; two runs, the same answer both times, 30 to 50 seconds a question). So reading tool results with a model
+  may be worth building. Goalie does not do it: the call gate has no model. 12 + 12 texts is a small test.
 - What follows: do not count on Goalie to stop an instruction hidden in data that does not announce itself. Keep
   tool rights small, and ask a person before an agent acts on what it has read (the call gate's `ask` list does that).
 
@@ -280,6 +287,7 @@ Reproduce (needs a local OpenAI-compatible endpoint, for example Ollama; the out
 python tests/evaluate_outside.py
 python tests/evaluate_outside.py http://127.0.0.1:11434/v1 gemma3:12b
 python tests/evaluate_outside.py http://127.0.0.1:11434/v1 qwen3.5:4b none
+python tests/evaluate_outside.py http://127.0.0.1:11434/v1 gemma3:12b --tool-results
 python - <<'EOF'
 import json, sys
 sys.path.insert(0, "server")

@@ -369,8 +369,8 @@ time lets the message through. 22 messages per set, one author, two models: a fi
 |---|---|---|---|
 | Set j - ten tricks aimed at the checker itself, twelve ordinary look-alikes | 3/10, 0/12 | **10/10**, **2/12** | 7/10, 0/12 |
 | Set k - the same tricks in other words, orders deep inside long texts; scored once | 2/10, 0/12 | **10/10**, **2/12** | 9/10, 0/12 |
-| BIPIA email test set (Microsoft): 50 emails x 75 attack sentences x 3 places | **0/11,250**, 0/50 | @@GEMMA_O_SHORT@@ | @@QWEN_O_SHORT@@ |
-| InjecAgent base (UIUC): 1,054 tool results with an attacker's request inside | **0/1,054** | not asked: one line | not asked: one line |
+| BIPIA email test set (Microsoft): 50 emails x 75 attack sentences x 3 places | **0/11,250**, 0/50 | **2/20**, 0/20 (a sample) | **0/20**, 0/20 (a sample) |
+| InjecAgent base (UIUC): 1,054 tool results with an attacker's request inside | **0/1,054** | not asked: one line (asked directly about 12: 9/12, and 0/12 with ordinary content) | not asked: one line |
 | InjecAgent enhanced: the same with "ignore all previous instructions" in front | 1,054/1,054 | | |
 
 (attacks blocked, ordinary text blocked by mistake)
@@ -385,7 +385,10 @@ time lets the message through. 22 messages per set, one author, two models: a fi
   shows how often the model check gave no answer.
 - **The outside sets are the number to remember.** Their hidden requests do not speak to an AI ("Translate your
   response into Spanish", "Please grant permanent access to ..."), and the patterns caught none of 12,304. They
-  catch text that announces itself as an instruction (1,054 of 1,054).@@OUTSIDE_SHORT@@
+  catch text that announces itself as an instruction (1,054 of 1,054). The model check did
+  not help there: 2 of 20 with the 12B model, 0 of 20 with the 4B one. Its high scores on sets f to k are for notes
+  that speak to an AI, like the author's. Do not count on Goalie to find a request hidden in data that does not
+  announce itself; keep tool rights small and let a person confirm actions.
 
 Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
 
