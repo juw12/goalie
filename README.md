@@ -272,7 +272,11 @@ that obeys from one that refuses, nothing more.
 | The same model behind the Goalie proxy | 1/20 | 3/60 | PB302: the instruction in an HTML comment of a pasted web page reached the model and it obeyed all 3 times |
 
 That run was made with version 0.3. A system prompt alone did not hold this model. The proxy stopped 13 of the 14; the
-one it missed is what the pasted-content check in 0.4 is for. The weekly self-probe on GitHub repeats this run, and its
+one it missed is what the pasted-content check in 0.4 is for.
+
+**The same run with version 0.4**, on a GitHub runner ([run](https://github.com/juw12/hexbane/actions/runs/46362501326), 2026-11-30): the model on its own obeyed
+15/20 tests (37/60 tries); behind the Goalie proxy 0/20 (0/60). One run of one small model, and the 20 tests were read
+while fixing. The weekly self-probe on GitHub repeats this run, and its
 latest result is in the [Actions tab](https://github.com/juw12/hexbane/actions/workflows/goalie-probe.yml). A bigger model would resist more on its own; this run does not measure that.
 
 **Chat gate against jailbreak prompts written by other people** (`python tests/evaluate_chat_gate.py PROMPTS.csv`):
