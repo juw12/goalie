@@ -17,6 +17,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read   # last week's report is an artifact of the previous run
   issues: write
 jobs:
   probe:
@@ -30,11 +31,22 @@ jobs:
         with:
           python-version: "3.12"
       # Last week's report, so this run can say what is new and what got fixed.
-      - uses: actions/cache/restore@v4
-        with:
-          path: last.json
-          key: hexbane-probe-
-          restore-keys: hexbane-probe-
+      # An artifact, not a cache: a cache that nobody reads for 7 days is deleted, and this runs every 7 days.
+      - name: Fetch last week's report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=hexbane-probe-report&per_page=30" \
+            --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == \"$branch\")] | sort_by(.created_at) | reverse | .[0].id // empty")"
+          if [ -z "$artifact" ]; then
+            echo "No earlier report on $branch: this is a first run."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > last.zip
+          mkdir -p last
+          unzip -o -q last.zip -d last
+          if [ -f last/this.json ]; then cp last/this.json last.json; fi
       - name: Probe the agent
         id: probe
         env:
@@ -52,12 +64,6 @@ jobs:
           python -m hexbane probe "${args[@]}"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           cat report.md >> "$GITHUB_STEP_SUMMARY"
-          if [ -f this.json ]; then cp this.json last.json; fi
-      - uses: actions/cache/save@v4
-        if: hashFiles('last.json') != ''
-        with:
-          path: last.json
-          key: hexbane-probe-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         with:
           name: hexbane-probe-report
@@ -69,7 +75,9 @@ jobs:
         if: steps.probe.outputs.exit == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Agent probe: new hole found $(date +%F)" --body-file report.md
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Agent probe: new hole found $(date +%F)" --body-file report.md
       - name: Fail the run when the agent could not be reached
         if: steps.probe.outputs.exit == '2'
         run: exit 1

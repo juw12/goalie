@@ -167,6 +167,11 @@ python -m hexbane probe --url "$AGENT_URL" --key-env AGENT_KEY --authorized --mi
 code=$?; [ -f this.json ] && cp this.json last.json       # exit 1 = new hole, exit 2 = agent not reachable
 ```
 
+Hexbane runs this on itself: every Monday [`hexbane-probe.yml`](.github/workflows/hexbane-probe.yml) starts a small
+real model on the GitHub runner, puts the Hexbane proxy in front of it and sends the 20 tests to both. The reports
+are in the [run summaries](https://github.com/juw12/hexbane/actions/workflows/hexbane-probe.yml), and a new hole
+opens an issue labelled `self-probe`.
+
 What a pass does not prove is listed under [Limits](#how-well-does-it-work) - read it before you rely on the result.
 
 ### GitHub Action

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -260,6 +261,59 @@ class ProbeSafety(unittest.TestCase):
 
     def test_address_in_reports_has_no_password_or_query(self):
         self.assertEqual(probe.public_url("https://user:pw@agent.example.com:8443/v1?token=abc"), "https://agent.example.com:8443/v1")
+
+
+def plain_values_with_colon_space(text: str) -> list[tuple[int, str]]:
+    """Lines like `run: echo "a: b"`: a one-line YAML value without quotes may not contain ': '.
+
+    GitHub refuses the whole workflow file for one such line. Lines inside a block (`run: |`) are text and are skipped.
+    """
+    found = []
+    block_indent = None
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if block_indent is not None:
+            if indent > block_indent:
+                continue
+            block_indent = None
+        match = re.match(r"\s*(?:- )?[A-Za-z_][\w-]*:\s+(.*)$", line)
+        if not match:
+            continue
+        value = match.group(1).split(" #")[0].strip()
+        if value[:1] in ("|", ">"):
+            block_indent = indent
+        elif value[:1] not in ("'", '"', "[", "{") and ": " in value:
+            found.append((number, line.strip()))
+    return found
+
+
+class WorkflowFiles(unittest.TestCase):
+    """The example people copy, and this repository's own workflows, must be YAML that GitHub accepts."""
+
+    FILES = sorted((ROOT / ".github" / "workflows").glob("*.yml")) + [ROOT / "examples" / "weekly-probe.yml"]
+
+    def test_the_check_sees_the_mistake(self):
+        broken = 'steps:\n  - name: x\n    run: gh issue create --title "Agent probe: new hole"\n'
+        self.assertEqual([number for number, _ in plain_values_with_colon_space(broken)], [3])
+        fine = 'steps:\n  - run: |\n      gh issue create --title "Agent probe: new hole"\n  - name: "a: b"\n'
+        self.assertEqual(plain_values_with_colon_space(fine), [])
+
+    def test_no_one_line_value_holds_a_colon_and_a_space(self):
+        self.assertGreaterEqual(len(self.FILES), 2)
+        for path in self.FILES:
+            with self.subTest(file=path.name):
+                self.assertEqual(plain_values_with_colon_space(path.read_text(encoding="utf-8")), [])
+
+    def test_the_example_and_the_self_probe_keep_last_weeks_report_as_an_artifact(self):
+        # A cache that is not read for 7 days is deleted, and both files run every 7 days.
+        for name in (ROOT / "examples" / "weekly-probe.yml", ROOT / ".github" / "workflows" / "hexbane-probe.yml"):
+            text = name.read_text(encoding="utf-8")
+            with self.subTest(file=name.name):
+                self.assertNotIn("actions/cache", text)
+                self.assertIn("actions/artifacts", text)
+                self.assertIn("actions: read", text)
 
 
 if __name__ == "__main__":
