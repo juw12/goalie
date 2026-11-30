@@ -16,8 +16,8 @@ keywords = ["ai-agents", "mcp", "prompt-injection", "security", "scanner"]
 goalie = "goalie.__main__:main"
 
 [project.urls]
-Homepage = "https://juw12.github.io/hexbane/"
-Source = "https://github.com/juw12/hexbane"
+Homepage = "https://juw12.github.io/goalie/"
+Source = "https://github.com/juw12/goalie"
 
 [tool.setuptools]
 packages = ["goalie"]

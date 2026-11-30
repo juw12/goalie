@@ -67,7 +67,7 @@ Python 3.10+, standard library only. No install, no model download, no network c
 > with the GitHub Action, or with pip straight from this repository:
 >
 > ```bash
-> pip install git+https://github.com/juw12/hexbane     # installs the package agent-goalie and a goalie command
+> pip install git+https://github.com/juw12/goalie     # installs the package agent-goalie and a goalie command
 > goalie scan path/to/skill-or-repo
 > ```
 >
