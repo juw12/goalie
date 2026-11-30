@@ -2,6 +2,16 @@
   "note": "One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.",
   "releases": [
     {
+      "version": "0.4.1",
+      "date": "2026-11-30",
+      "title": "Scan results fit a phone screen",
+      "changes": [
+        "Fixed: on a phone, a scan result with a long fix command made the whole page wider than the screen (887px on a 390px screen), so it scrolled sideways. The command now scrolls inside its own box.",
+        "Removed a developer note about the phone layout that was showing on the Scan page.",
+        "The screenshot test now fails when a phone page is wider than the screen."
+      ]
+    },
+    {
       "version": "0.4.0",
       "date": "2026-11-30",
       "title": "Now called Goalie; pasted text is checked, images are removed from replies",
