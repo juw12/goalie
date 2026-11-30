@@ -64,7 +64,15 @@ Python 3.10+, standard library only. No install, no model download, no network c
 
 > **Not on PyPI or npm.** The packages called `goalie` there are other people's projects (a code checker and a
 > research assistant). `pip install goalie` and `npx goalie` do not give you this tool. Get it by cloning, as below,
-> or with the GitHub Action. If it is published later the package will be called `agent-goalie`.
+> with the GitHub Action, or with pip straight from this repository:
+>
+> ```bash
+> pip install git+https://github.com/juw12/hexbane     # installs the package agent-goalie and a goalie command
+> goalie scan path/to/skill-or-repo
+> ```
+>
+> The pip install has the scanner, lock, fix, call gate and probe. The chat-gate server (`goalie serve`) and the
+> web app run from a clone.
 
 ```bash
 git clone https://github.com/juw12/hexbane goalie && cd goalie

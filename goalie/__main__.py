@@ -104,6 +104,11 @@ def cmd_rules(_args) -> int:
 
 def cmd_serve(rest: list[str]) -> int:
     server_dir = Path(__file__).resolve().parent.parent / "server"
+    if not (server_dir / "server.py").exists():
+        # Installed with pip: only the scanner package is installed, the server stays in the repository.
+        print("goalie serve runs from a copy of the repository: git clone it, cd into it, "
+              "then python -m goalie serve", file=sys.stderr)
+        return 2
     sys.path.insert(0, str(server_dir))
     import server  # noqa: E402  (the chat-gate server lives next to the package)
     sys.argv = ["goalie serve", *rest]

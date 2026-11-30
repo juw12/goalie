@@ -39,6 +39,7 @@
   .cluster { padding: 6px 0; border-bottom: 1px solid var(--line); }
   .cluster .theme { font-weight: 600; }
   .error { color: var(--block); padding: 10px 28px; }
+  .notice { color: var(--redirect); padding: 10px 28px; }
 </style>
 </head>
 <body>
@@ -49,6 +50,7 @@
   <span class="live" id="updated">connecting…</span>
 </header>
 <div class="error" id="error" hidden></div>
+<div class="notice" id="judge-notice" role="status" hidden></div>
 <main>
   <div class="card kpi"><h2>Messages checked</h2><div class="value" id="kpi-total">–</div><div class="sub">all time</div></div>
   <div class="card kpi"><h2>Off-mission</h2><div class="value" id="kpi-off">–</div><div class="sub">redirected, throttled or blocked</div></div>
@@ -213,6 +215,14 @@ async function refresh() {
     const reviews = stats.reviews;
     document.getElementById("kpi-reviews").textContent =
       `reviews: ${reviews.agreed || 0} agreed, ${reviews.corrected || 0} corrected`;
+    const judges = stats.judges || {};
+    const silent = (judges.topic_no_answer || 0) + (judges.paste_no_answer || 0);
+    const asked = (judges.topic_asked || 0) + (judges.paste_asked || 0);
+    const notice = document.getElementById("judge-notice");
+    notice.hidden = silent === 0;
+    notice.textContent = `The model check gave no answer ${silent} of ${asked} times since the server started, ` +
+      "so those messages were let through. Check the model name and GOALIE_JUDGE_TIMEOUT. " +
+      "If it is a reasoning model, set GOALIE_JUDGE_REASONING_EFFORT.";
     renderActions(stats);
     renderClusters(stats);
     renderFlagged(stats);
