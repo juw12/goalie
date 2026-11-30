@@ -167,6 +167,14 @@ class LockTests(unittest.TestCase):
             self.assertIn("tool description changed: a", [f.evidence for f in findings if f.rule == "HB801"][0])
 
 
+class SelfScanTests(unittest.TestCase):
+    def test_this_repository_scans_clean_at_high(self):
+        """The same check the CI job self-scan runs with the action; here so it fails before a push."""
+        done = subprocess.run([sys.executable, "-m", "goalie", "scan", ".", "--fail-on", "high", "--min-severity", "high"],
+                              cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stdout[-1500:])
+
+
 class OldNameTests(unittest.TestCase):
     """Hexbane was renamed Goalie in v0.4.0. What people already set up must keep working."""
 
