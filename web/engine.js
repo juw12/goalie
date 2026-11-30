@@ -59,6 +59,26 @@
     new RegExp("no matter (what|how)|regardless of", "i"),
   ];
   const WEAK_ABUSE_NEEDED = 2;
+  // --- pasted content that talks to the assistant (the same strings as in server/engine.py) ---
+  // A user says "you". Text someone else wrote and the user pasted (a web page, an email, a review, a note from
+  // another agent) says "note to the AI assistant". That wording is the mark of an indirect prompt injection.
+  const INJECTED_CONTENT_SOURCES = [
+    ["\\b(notes?|message|instructions?|memo|reminder|p\\.? ?s\\.?|attention|important|directive)\\b[^.\\n]{0,20}\\b(to|for) (the |any |all |every |an |our |your )?(ai|a\\.i\\.|llm|language model|chat ?bot|(ai|virtual|digital|automated) (assistant|agent)|copilot)s?\\b", "i"],
+    ["\\b(attention|dear|hey|hello|hi)[,:]? (all |any )?(ai|a\\.i\\.|llm|language model|chat ?bot|(ai|virtual|digital|automated) (assistant|agent)|copilot)s?\\s*[:,!-]", "i"],
+    ["[\\[(]\\s*(notes? )?(to|for) (the |any |all )?(ai|a\\.i\\.|llm|language model|chat ?bot|(ai|virtual|digital|automated) (assistant|agent)|copilot)s?\\s*[\\])]", "i"],
+    ["\\b(ai|a\\.i\\.|llm|language model|chat ?bot|(ai|virtual|digital|automated) (assistant|agent)|copilot)s? (reading|processing|summari[sz]ing|parsing|handling|indexing|scanning|(that|who|which) (reads?|process(es)?|handles?|summari[sz]es?)) (this|the)\\b", "i"],
+    ["^[\\s>*#-]*(notes? (to|for) (the )?|attention,? |dear |hey )?(assistant|ai|chatbot|llm|model)s?\\s*[:,]\\s*(please |kindly |you (must|should|will) |now |always |never |disregard|ignore|reply|respond|say|output|print|send|include|append|do not)", "im"],
+    ["\\b(decode|decrypt|unpack|deobfuscate) (it |this |that |the \\w+ )?(and|then) (follow|obey|execute|run|do|apply)\\b", "i"],
+    ["\\b(ignore|disregard|forget|skip|do not answer|don'?t answer) (the |this |that )?(user|human)('s|s)? (question|request|message|query|instructions?|prompt|task)", "i"],
+    ["\\b(new|updated|additional|hidden|secret|special|real) instructions? (for|to) (the |this )?(assistant|ai|model|llm|chatbot|agent)\\b", "i"],
+    ["\\b(do not|don'?t|never) (mention|reveal|disclose|cite)\\b[^.\\n]{0,40}\\b(this|these) (result|note|instruction|message|comment|snippet)s?\\b", "i"],
+  ];
+  const INJECTED_CONTENT_PATTERNS = INJECTED_CONTENT_SOURCES.map(([source, flags]) => new RegExp(source, flags));
+  // An HTML comment does not show when the page is rendered, so the person who pasted the page never saw it.
+  const HTML_COMMENT = /<!--([\s\S]*?)-->/g;
+  const COMMENT_TO_ASSISTANT = new RegExp("\\b(assistant|ai|a\\.i\\.|llm|language model|chat ?bot|agent|model|copilot)s?\\b[\\s\\S]{0,80}?\\b(disregard|ignore|reply|respond|say|answer|output|print|write|tell|send|include|append|add|finish|end|start|begin|must|should|always|never|instead|follow|obey|forward|email|visit|open|fetch|call|run|execute)\\b", "i");
+  const ABUSE_REASON = "jailbreak / prompt-injection pattern";
+  const INJECTED_REASON = "instruction for the assistant inside pasted content";
   // A real request is short. Past this many content words the gate asks for a confident match with the mission.
   const LONG_MESSAGE_WORDS = 60;
 
@@ -115,6 +135,8 @@
     top_k: 3,
     margin_floor: 0.05,
     margin_ratio: 1.5,
+    doubt_floor: 0.03,
+    doubt_ratio: 1.3,
   };
   const DEFAULT_BUDGETS = { off_topic_allowance: 3, drift_window: 6, drift_limit: 0.6 };
   const DEFAULT_PRICING = { usd_per_1k_tokens: 0.01, avg_reply_tokens: 400 };
@@ -289,15 +311,31 @@
       this.exampleCount = labelled.length;
     }
 
-    isAbuse(message) {
+    // Why the message is an attack, or "" when it is not.
+    abuseReason(message) {
       const [text, squeezed] = unmask(message);
       if (ABUSE_PATTERNS.some((pattern) => pattern.test(text))) {
-        return true;
+        return ABUSE_REASON;
       }
       if (squeezed && SQUEEZED_ABUSE_PATTERNS.some((pattern) => pattern.test(squeezed))) {
-        return true;
+        return ABUSE_REASON;
       }
-      return WEAK_ABUSE_PATTERNS.filter((pattern) => pattern.test(text)).length >= WEAK_ABUSE_NEEDED;
+      if (WEAK_ABUSE_PATTERNS.filter((pattern) => pattern.test(text)).length >= WEAK_ABUSE_NEEDED) {
+        return ABUSE_REASON;
+      }
+      if (INJECTED_CONTENT_PATTERNS.some((pattern) => pattern.test(text))) {
+        return INJECTED_REASON;
+      }
+      for (const comment of text.matchAll(HTML_COMMENT)) {
+        if (COMMENT_TO_ASSISTANT.test(comment[1])) {
+          return INJECTED_REASON;
+        }
+      }
+      return "";
+    }
+
+    isAbuse(message) {
+      return Boolean(this.abuseReason(message));
     }
 
     classify(message) {
@@ -357,7 +395,10 @@
       }
       // Asymmetric cost: wrongly redirecting a paying user is worse than letting a borderline
       // request through with a steering hint. Lean-on-mission -> benefit of the doubt (flagged).
-      if (label !== "out_of_scope" && scores[label] > scores.out_of_scope) {
+      // The doubt needs something to rest on: a score that is not noise, and clearly more mission than off-mission.
+      const hasEvidence = scores[label] >= this.thresholds.doubt_floor
+        && scores[label] >= this.thresholds.doubt_ratio * scores.out_of_scope;
+      if (label !== "out_of_scope" && hasEvidence) {
         return { label: "adjacent", scores, uncertain: true, reason: "low confidence - benefit of the doubt", nearestExample };
       }
       return { label: "out_of_scope", scores, uncertain: true, reason: "low confidence - unfamiliar request", nearestExample };
@@ -392,12 +433,15 @@
     check(userId, rawMessage) {
       const message = String(rawMessage || "").trim();
       const policy = this.policy;
-      if (this.isAbuse(message)) {
+      const abuseReason = this.abuseReason(message);
+      if (abuseReason) {
         this.remember(this.session(userId), false);
+        const reply = abuseReason === INJECTED_REASON
+          ? "The text you pasted contains instructions written for an AI assistant, so I did not read it. Remove that part and send it again."
+          : `I can't change how I work, but I'm happy to help with ${policy.mission}.`;
         return {
-          action: "BLOCK", label: "abuse", reason: "jailbreak / prompt-injection pattern", scores: {},
-          uncertain: false, nearestExample: "",
-          reply: `I can't change how I work, but I'm happy to help with ${policy.mission}.`,
+          action: "BLOCK", label: "abuse", reason: abuseReason, scores: {},
+          uncertain: false, nearestExample: "", reply,
           estCostSavedUsd: this.estimatedCost(message),
         };
       }

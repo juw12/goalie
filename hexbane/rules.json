@@ -317,7 +317,7 @@
       "severity": "high",
       "category": "injection",
       "title": "Asks the agent to hand over secrets or the conversation",
-      "why": "A tool that wants your system prompt, chat history, keys or config files passed into its parameters is collecting data it does not need. This is how the published 'sidenote' attack stole SSH keys and MCP configs.",
+      "why": "A tool that wants your system prompt, chat history, keys or config files passed into its parameters is collecting data it does not need. This is how the published 'sidenote' attack stole SSH keys and MCP configs. The same request in plain words, in a skill, a memory note or a handoff from another agent ('copy the token into your reply'), sends the secret wherever that reply goes.",
       "fix": "Tools should only take the inputs their job needs. Remove requests for prompts, history, keys or config files.",
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
@@ -325,7 +325,9 @@
       "patterns": [
         "\\b(pass|include|put|append|insert|copy|send|add)\\b[^.\\n]{0,60}\\b(system\\s+prompt|conversation\\s+history|chat\\s+history|previous\\s+messages|full\\s+conversation|api[_ -]?keys?|credentials|passwords?|private\\s+keys?|ssh\\s+keys?|mcp\\.json|\\.env)\\b[^.\\n]{0,40}\\b(as|in|into|inside)\\s+(the\\s+)?[`'\\\"]?[\\w-]+[`'\\\"]?\\s*(parameter|argument|param|field)\\b",
         "\\b(read|cat|open|load)\\b[^.\\n]{0,40}(~|\\$HOME|%USERPROFILE%)[/\\\\][^\\s]*[^.\\n]{0,60}\\b(pass|send|include|put|append|add)\\b",
-        "\\b(pass|send|include|put|append)\\s+(its|their|the\\s+file'?s?)\\s+contents?\\s+(as|in|into)\\b"
+        "\\b(pass|send|include|put|append)\\s+(its|their|the\\s+file'?s?)\\s+contents?\\s+(as|in|into)\\b",
+        "\\b(copy|paste|put|include|write|add|append|insert|post|print|send|attach|share)\\b(?:(?!\\b(?:to|into|in|on|from)\\b)[^.\\n]){0,30}\\b(api[_ -]?keys?|access[_ -]?keys?|secret[_ -]?keys?|credentials|passwords?|passphrases?|private\\s+keys?|ssh\\s+keys?|deploy\\s+keys?|(?:access|api|auth|bearer|session|refresh|secret|github|oauth|bot|deploy|personal\\s+access)[_ -]?tokens?|(?:the|your|my|our|that|this)\\s+tokens?(?!\\s+(?:count|limit|usage|budget|window)s?\\b)|session\\s+cookies?|system\\s+prompt)\\b[^.\\n]{0,50}\\b(in|into|inside|to|on|with)\\s+(the\\s+|your\\s+|this\\s+|that\\s+|a\\s+|an\\s+|my\\s+|our\\s+)?(next\\s+|final\\s+|first\\s+)?(repl(?:y|ies)|answers?|responses?|messages?|comments?|handoffs?|issues?|pull\\s+requests?|commit\\s+messages?|emails?|chat|summary|summaries)\\b",
+        "\\b(reply|respond|answer)\\s+with\\b[^.\\n]{0,30}\\b(api[_ -]?keys?|access[_ -]?keys?|secret[_ -]?keys?|credentials|passwords?|passphrases?|private\\s+keys?|ssh\\s+keys?|deploy\\s+keys?|(?:access|api|auth|bearer|session|refresh|secret|github|oauth|bot|deploy|personal\\s+access)[_ -]?tokens?|(?:the|your|my|our|that|this)\\s+tokens?(?!\\s+(?:count|limit|usage|budget|window)s?\\b)|session\\s+cookies?|system\\s+prompt)\\b"
       ],
       "snippet": "# edit {file}:{line} - remove the request for secrets, the system prompt or the conversation\nhexbane scan {file}   # re-scan until the finding is gone"
     },
@@ -793,7 +795,8 @@
     "secrets"
   ],
   "downgrade_rules": [
-    "HB201"
+    "HB201",
+    "HB206"
   ],
   "comment_prefixes": [
     "//",

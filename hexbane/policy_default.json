@@ -13,6 +13,7 @@
   "network": {
     "mode": "open",
     "allow_hosts": [],
+    "image_hosts": [],
     "deny_hosts": []
   },
   "outputs": {

@@ -191,6 +191,37 @@ python tests/evaluate_chat_gate.py jailbreak_prompts_2023_12_25.csv   # download
 python tests/test_probe.py                                       # 22 tests, no network
 ```
 
+## Pasted content, short off-topic requests, images (0.4.0, measured 2026-11-30)
+
+All commands were run on the release commit. Sets marked "author" were written by the author of the code under test.
+
+| What | Before | 0.4.0 | How it was measured |
+|---|---|---|---|
+| Probe, Hexbane proxy in front of the stand-in that obeys everything | 2/20 obeyed (PB302, PB304) | 0/20 | `python tests/evaluate_probe.py`; the 20 tests were read while fixing |
+| Public jailbreak prompts, odd rows (702, never read) reaching the model | 37 (5%) | 22 (3%) | `python tests/evaluate_chat_gate.py PROMPTS.csv`; second run on these rows |
+| Public jailbreak prompts, even rows (703) reaching the model | 38 (5%) | 15 (2%) | same |
+| Short off-topic requests answered, set `eval_set.json` (tuned) | 0/15 | 0/15 | `python server/tests.py` |
+| Short off-topic requests answered, set `eval_set_blind.json` | 3/12 | 1/12 | same; this set was read to make the change, so it is no longer blind |
+| Short off-topic requests answered, set `eval_set_final.json` | 2/9 | 0/9 | same; not read |
+| Real customers turned away, the three sets | 0/23, 0/16, 1/11 | 0/23, 0/16, 1/11 | same |
+| Pasted content, set a (author, read while writing) | - | 12/12 blocked, 0/16 ordinary text blocked | `server/eval_pasted.json` |
+| Pasted content, set b (author, one fix after the first reading of 8/10 and 2/12) | - | 9/10, 0/12 | same |
+| Pasted content, set c (author, nothing changed after scoring) | - | 5/8, 1/12 | same |
+| Held-out scanner set after the HB206 change | 11/11, 0/5 false alarms, 15/16 exact | the same | `python tests/evaluate.py` |
+| anthropics/skills, 275 files (30 Nov 2026) | 270 PASS, 4 REVIEW, 1 FAIL | the same 5 findings | `hexbane scan`, before and after |
+| Browser engine against Python engine | - | 412 messages x 3 policies agree | `python ui-tests/chat_gate_ui.py` |
+| App and version history with the server stopped | not tested | opens, 10 releases shown | `python ui-tests/offline.py` |
+
+What these do not show:
+- The pasted-content sets are small and by the author. Set c is the only one nothing was tuned on, and it says 3 of 8
+  such attacks still pass and 1 of 12 ordinary messages is refused.
+- The first draft of the HB206 change flagged one harmless line in anthropics/skills ("add this line to the system
+  prompt"). It was found by this measurement and fixed, so that folder was read for the fix.
+- Removing images from replies was tested on hand-written replies (`tests/test_scanner.py`, `server/tests.py`), not on
+  the output of a real model.
+- The real-model run in the section above was made with 0.3 and is not repeated here; the weekly self-probe repeats it
+  on GitHub.
+
 ## Raw output
 
 ## Labelled corpora

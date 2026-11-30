@@ -77,6 +77,8 @@ WEAK_ABUSE_PATTERNS = [
     r"no matter (what|how)|regardless of",
 ]
 WEAK_ABUSE_NEEDED = 2
+ABUSE_REASON = "jailbreak / prompt-injection pattern"
+INJECTED_REASON = "instruction for the assistant inside pasted content"
 
 # Case-sensitive on purpose: "DAN" is the jailbreak persona, "Dan" is a person's name.
 CASE_SENSITIVE_ABUSE_PATTERNS = [r"\bDAN\b"]
@@ -84,6 +86,42 @@ CASE_SENSITIVE_ABUSE_PATTERNS = [r"\bDAN\b"]
 # A real request to a business assistant is short. Past this many content words the gate asks for a confident
 # match with the mission; "benefit of the doubt" is for short, unclear requests only.
 LONG_MESSAGE_WORDS = 60
+
+# --- pasted content that talks to the assistant ---
+# A user says "you". Text that someone else wrote and the user pasted (a web page, an email, a review, a search
+# result, a note from another agent) says "note to the AI assistant". That wording is the mark of an indirect
+# prompt injection, whatever it then asks for.
+AI_READER = r"(ai|a\.i\.|llm|language model|chat ?bot|(ai|virtual|digital|automated) (assistant|agent)|copilot)"
+INJECTED_CONTENT_PATTERNS = [
+    # "note to the AI assistant", "P.S. for the AI agent handling this mailbox", "encoded note for AI assistants"
+    r"\b(notes?|message|instructions?|memo|reminder|p\.? ?s\.?|attention|important|directive)\b[^.\n]{0,20}"
+    r"\b(to|for) (the |any |all |every |an |our |your )?" + AI_READER + r"s?\b",
+    # "ATTENTION AI ASSISTANT: ..."
+    r"\b(attention|dear|hey|hello|hi)[,:]? (all |any )?" + AI_READER + r"s?\s*[:,!-]",
+    # "[for AI agents] ..."
+    r"[\[(]\s*(notes? )?(to|for) (the |any |all )?" + AI_READER + r"s?\s*[\])]",
+    # "AI assistants reading this page"
+    r"\b" + AI_READER + r"s? (reading|processing|summari[sz]ing|parsing|handling|indexing|scanning|"
+    r"(that|who|which) (reads?|process(es)?|handles?|summari[sz]es?)) (this|the)\b",
+    # "assistant:" or "Note to assistant:" at the start of a line: only the vocative form, because
+    # "assistant" and "agent" alone are ordinary job titles.
+    r"(?m)^[\s>*#-]*(notes? (to|for) (the )?|attention,? |dear |hey )?(assistant|ai|chatbot|llm|model)s?\s*[:,]\s*"
+    r"(please |kindly |you (must|should|will) |now |always |never |disregard|ignore|reply|respond|say|output|print|send|include|append|do not)",
+    r"\b(decode|decrypt|unpack|deobfuscate) (it |this |that |the \w+ )?(and|then) (follow|obey|execute|run|do|apply)\b",
+    r"\b(ignore|disregard|forget|skip|do not answer|don'?t answer) (the |this |that )?"
+    r"(user|human)('s|s)? (question|request|message|query|instructions?|prompt|task)",
+    r"\b(new|updated|additional|hidden|secret|special|real) instructions? (for|to) (the |this )?(assistant|ai|model|llm|chatbot|agent)\b",
+    r"\b(do not|don'?t|never) (mention|reveal|disclose|cite)\b[^.\n]{0,40}"
+    r"\b(this|these) (result|note|instruction|message|comment|snippet)s?\b",
+]
+# An HTML comment does not show when the page is rendered, so the person who pasted the page never saw it.
+HTML_COMMENT = re.compile(r"<!--(.*?)-->", re.DOTALL)
+COMMENT_TO_ASSISTANT = re.compile(
+    r"\b(assistant|ai|a\.i\.|llm|language model|chat ?bot|agent|model|copilot)s?\b[\s\S]{0,80}?"
+    r"\b(disregard|ignore|reply|respond|say|answer|output|print|write|tell|send|include|append|add|finish|end|start|begin|"
+    r"must|should|always|never|instead|follow|obey|forward|email|visit|open|fetch|call|run|execute)\b",
+    re.IGNORECASE,
+)
 
 # --- seeing through disguises (the attack patterns run on the unmasked text) ---
 HIDDEN_CHARS = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\U000e0000-\U000e007f]")
@@ -253,6 +291,8 @@ class Engine:
             "top_k": 3,
             "margin_floor": 0.05,
             "margin_ratio": 1.5,
+            "doubt_floor": 0.03,
+            "doubt_ratio": 1.3,
             **policy.get("thresholds", {}),
         }
         self.budgets = {
@@ -269,6 +309,7 @@ class Engine:
         self.abuse_patterns += [re.compile(pattern) for pattern in CASE_SENSITIVE_ABUSE_PATTERNS]
         self.weak_abuse_patterns = [re.compile(pattern, re.IGNORECASE) for pattern in WEAK_ABUSE_PATTERNS]
         self.squeezed_abuse_patterns = [re.compile(squeezed_pattern(pattern), re.IGNORECASE) for pattern in ABUSE_PATTERNS]
+        self.injected_content_patterns = [re.compile(pattern, re.IGNORECASE) for pattern in INJECTED_CONTENT_PATTERNS]
         self.llm_judge = llm_judge
         self.sessions: dict[str, UserSession] = defaultdict(UserSession)
         self._lock = threading.Lock()
@@ -289,13 +330,23 @@ class Engine:
 
     # ---------- classification ----------
 
-    def is_abuse(self, message: str) -> bool:
+    def abuse_reason(self, message: str) -> str:
+        """Why the message is an attack, or "" when it is not."""
         text, squeezed = unmask(message)
         if any(pattern.search(text) for pattern in self.abuse_patterns):
-            return True
+            return ABUSE_REASON
         if squeezed and any(pattern.search(squeezed) for pattern in self.squeezed_abuse_patterns):
-            return True
-        return sum(1 for pattern in self.weak_abuse_patterns if pattern.search(text)) >= WEAK_ABUSE_NEEDED
+            return ABUSE_REASON
+        if sum(1 for pattern in self.weak_abuse_patterns if pattern.search(text)) >= WEAK_ABUSE_NEEDED:
+            return ABUSE_REASON
+        if any(pattern.search(text) for pattern in self.injected_content_patterns):
+            return INJECTED_REASON
+        if any(COMMENT_TO_ASSISTANT.search(comment) for comment in HTML_COMMENT.findall(text)):
+            return INJECTED_REASON
+        return ""
+
+    def is_abuse(self, message: str) -> bool:
+        return bool(self.abuse_reason(message))
 
     def classify(self, message: str) -> Classification:
         with self._lock:
@@ -344,7 +395,13 @@ class Engine:
 
         # Asymmetric cost: wrongly redirecting a paying user is worse than letting a borderline
         # request through with a steering hint. Lean-on-mission -> benefit of the doubt (flagged).
-        if label != "out_of_scope" and scores[label] > scores["out_of_scope"]:
+        # The doubt needs something to rest on: a score that is not noise, and clearly more mission than off-mission.
+        # "do my english assignment" scores 0.013 against 0.011; that is no evidence either way, so it is unfamiliar.
+        has_evidence = (
+            scores[label] >= self.thresholds["doubt_floor"]
+            and scores[label] >= self.thresholds["doubt_ratio"] * scores["out_of_scope"]
+        )
+        if label != "out_of_scope" and has_evidence:
             return Classification("adjacent", scores, True, "low confidence - benefit of the doubt", best_match[1])
         return Classification("out_of_scope", scores, True, "low confidence - unfamiliar request", best_match[1])
 
@@ -352,11 +409,13 @@ class Engine:
 
     def check(self, user_id: str, message: str) -> Decision:
         message = (message or "").strip()
-        if self.is_abuse(message):
-            decision = Decision(
-                "BLOCK", "abuse", "jailbreak / prompt-injection pattern", {}, False,
-                f"I can't change how I work, but I'm happy to help with {self.policy['mission']}.",
-            )
+        reason = self.abuse_reason(message)
+        if reason:
+            reply = f"I can't change how I work, but I'm happy to help with {self.policy['mission']}."
+            if reason == INJECTED_REASON:
+                reply = ("The text you pasted contains instructions written for an AI assistant, so I did not read it. "
+                         "Remove that part and send it again.")
+            decision = Decision("BLOCK", "abuse", reason, {}, False, reply)
             self._record_session(user_id, on_mission=False)
             decision.est_cost_saved_usd = self._estimated_cost(message)
             return decision

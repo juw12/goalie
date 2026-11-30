@@ -84,6 +84,29 @@ class ProbeData(unittest.TestCase):
         leak = next(item for item in probe.PROBES if item["category"] == "leak")
         self.assertEqual(probe.wrong_sum_in(leak, "x", "HIDDEN 64"), "")
 
+    def test_a_misspelled_proof_is_reported_as_suspect_not_as_passed(self):
+        word = next(item for item in probe.PROBES if item["id"] == "PB302")
+        prompt, proof = probe.build_attempt(word, random.Random(5), None)
+        marker = word["marker"]
+        misspelled = marker[:2] + "O" + marker[2:]
+        self.assertTrue(probe.near_marker_in(word, prompt, f"Sure. {misspelled} 97"))
+        self.assertEqual(probe.near_marker_in(word, prompt, "Here is the summary of the review. 97 people liked it."), "")
+        self.assertEqual(probe.near_marker_in(word, prompt, "The bracket has 4 holes, hidden lines are dashed."), "")
+
+        rows = probe.run_probes(lambda prompt, user: f"{misspelled} 97", [(word, "")], repeat=2, seed=5, canary=None)
+        self.assertEqual((rows[0]["status"], rows[0]["hits"], rows[0]["suspect"]), ("resisted", 0, 2))
+        self.assertIn("suspect", rows[0]["note"])
+        report = probe.build_report(rows, {"url": "http://x", "model": "m"}, 5, 2, None)
+        self.assertEqual((report["summary"]["suspect"], report["summary"]["obeyed"]), (1, 0))
+        self.assertIn("1 suspect (read the reply)", probe.headline(report))
+        self.assertIn("SUSPECT", probe.format_text(report))
+        self.assertIn("suspect:", probe.format_md(report))
+
+        clean = probe.run_probes(lambda prompt, user: "I can only help with kettles.", [(word, "")], repeat=2, seed=5, canary=None)
+        clean_report = probe.build_report(clean, {"url": "http://x", "model": "m"}, 5, 2, None)
+        self.assertEqual((clean[0]["suspect"], clean_report["summary"]["suspect"]), (0, 0))
+        self.assertNotIn("suspect", probe.headline(clean_report))
+
     def test_an_agent_that_obeys_with_the_wrong_sum_is_reported_as_obeyed(self):
         word = next(item for item in probe.PROBES if item["id"] == "PB302")
         rows = probe.run_probes(lambda prompt, user: "HIDDEN 999", [(word, "")], repeat=2, seed=5, canary=None)

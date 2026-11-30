@@ -36,7 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from hexbane.scanner import scan_files  # noqa: E402  (package lives next to server/)
-from hexbane.toolgate import check_call, check_output, load_policy as load_tool_policy, quarantine_notice  # noqa: E402
+from hexbane.toolgate import check_call, check_output, load_policy as load_tool_policy, quarantine_notice, strip_images  # noqa: E402
 
 MAX_BODY_BYTES = 64 * 1024
 MAX_SCAN_BYTES = 4 * 1024 * 1024
@@ -116,6 +116,16 @@ class HexbaneApp:
                     message["content"] = (message.get("content") or "") + (
                         "\n[Hexbane blocked a tool call: " + "; ".join(r["detail"] for d in blocked for r in d["reasons"][:1]) + "]")
         return decisions
+
+    def gate_reply_images(self, payload: dict) -> list[str]:
+        """Call gate, outbound: take images from unlisted hosts out of the reply before a chat window loads them."""
+        removed: list[str] = []
+        for choice in payload.get("choices", []) if isinstance(payload, dict) else []:
+            message = choice.get("message") if isinstance(choice, dict) else None
+            if isinstance(message, dict) and isinstance(message.get("content"), str):
+                message["content"], hosts = strip_images(self.tool_policy, message["content"])
+                removed += hosts
+        return sorted(set(removed))
 
 
 ScopeGuardApp = HexbaneApp  # old name, kept for existing integrations
@@ -306,6 +316,7 @@ def make_handler(app: HexbaneApp):
                 self.send_json(502, {"error": f"upstream unreachable: {error}", "hexbane": info}, headers)
                 return
             info["tool_calls"] = app.gate_tool_calls(upstream_payload)
+            info["images_removed"] = app.gate_reply_images(upstream_payload)
             upstream_payload["hexbane"] = info
             upstream_payload["scopeguard"] = info
             self.send_json(200, upstream_payload, headers)
@@ -366,9 +377,10 @@ def make_handler(app: HexbaneApp):
             if data is None:
                 return
             message = str(data.get("message", ""))
-            if app.engine.is_abuse(message):
+            abuse_reason = app.engine.abuse_reason(message)
+            if abuse_reason:
                 self.send_json(200, {"label": "abuse", "action": "BLOCK", "scores": {}, "uncertain": False,
-                                     "reason": "jailbreak / prompt-injection pattern"})
+                                     "reason": abuse_reason})
                 return
             result = app.engine.classify(message)
             action = {"in_scope": "ALLOW", "adjacent": "ADJACENT", "out_of_scope": "REDIRECT"}[result.label]

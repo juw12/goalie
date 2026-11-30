@@ -39,6 +39,14 @@ jobs:
         run: python ui-tests/parity.py
         env:
           HEXBANE_BROWSER: chromium
+      - name: Browser chat gate equals Python chat gate
+        run: python ui-tests/chat_gate_ui.py
+        env:
+          HEXBANE_BROWSER: chromium
+      - name: App and version history open with no network
+        run: python ui-tests/offline.py
+        env:
+          HEXBANE_BROWSER: chromium
       - name: Scan page renders without JavaScript errors
         run: python ui-tests/shots.py /tmp/shots
         env:
