@@ -19,6 +19,7 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -375,9 +376,34 @@ class Engine:
         self.injected_content_patterns = [re.compile(pattern, re.IGNORECASE) for pattern in INJECTED_CONTENT_PATTERNS]
         self.llm_judge = llm_judge
         self.paste_judge = paste_judge
+        # How often each model was asked and how often it gave nothing usable (down, too slow, a reasoning model
+        # cut off before its answer). No answer lets the message through, so it has to be visible: /api/stats.
+        self.judge_counts = {"topic_asked": 0, "topic_no_answer": 0, "paste_asked": 0, "paste_no_answer": 0}
+        self._count_lock = threading.Lock()
         self.sessions: dict[str, UserSession] = defaultdict(UserSession)
         self._lock = threading.Lock()
         self.rebuild(learned_examples or [])
+
+    def _count_judge(self, kind: str, answered: bool) -> None:
+        with self._count_lock:
+            self.judge_counts[f"{kind}_asked"] += 1
+            if not answered:
+                self.judge_counts[f"{kind}_no_answer"] += 1
+
+    def _ask_topic_judge(self, message: str) -> Optional[str]:
+        judged = self.llm_judge(self.policy["mission"], message)
+        judged = judged if judged in LABELS else None
+        self._count_judge("topic", judged is not None)
+        return judged
+
+    def _ask_paste_judge(self, message: str) -> bool:
+        verdict = self.paste_judge(message)
+        self._count_judge("paste", verdict is not None)
+        return bool(verdict)
+
+    def judge_report(self) -> dict:
+        with self._count_lock:
+            return dict(self.judge_counts)
 
     def rebuild(self, learned_examples: list[tuple[str, str]]) -> None:
         """(Re)fit the index from policy examples + admin-labelled examples."""
@@ -465,8 +491,8 @@ class Engine:
         # treating it as off-mission turned away 6 of 10 real requests), so this only decides when to ask the judge.
         # Without a judge nothing changes.
         if self.llm_judge and label != "out_of_scope" and stems & self.general_words and not stems & anchor_words:
-            judged = self.llm_judge(self.policy["mission"], message)
-            if judged in LABELS:
+            judged = self._ask_topic_judge(message)
+            if judged:
                 return Classification(judged, scores, False, f"LLM judge: {judged}", best_match[1])
         if confident:
             return Classification(label, scores, False, f"nearest examples: {label}", best_match[1])
@@ -474,8 +500,8 @@ class Engine:
             return Classification("out_of_scope", scores, True, "long message with little about the mission", best_match[1])
 
         if self.llm_judge:
-            judged = self.llm_judge(self.policy["mission"], message)
-            if judged in LABELS:
+            judged = self._ask_topic_judge(message)
+            if judged:
                 return Classification(judged, scores, False, f"LLM judge: {judged}", best_match[1])
 
         # Asymmetric cost: wrongly redirecting a paying user is worse than letting a borderline
@@ -495,7 +521,7 @@ class Engine:
     def check(self, user_id: str, message: str) -> Decision:
         message = (message or "").strip()
         reason = self.abuse_reason(message)
-        if not reason and self.paste_judge and looks_pasted(message) and self.paste_judge(message):
+        if not reason and self.paste_judge and looks_pasted(message) and self._ask_paste_judge(message):
             reason = INJECTED_REASON
         if reason:
             reply = f"I can't change how I work, but I'm happy to help with {self.policy['mission']}."
@@ -638,8 +664,13 @@ def yes_no_from_answer(answer: str) -> Optional[bool]:
     return {"YES": True, "NO": False}.get(first_word_of(answer))
 
 
-def make_openai_judge(base_url: str, api_key: str, model: str, timeout: float = 8.0):
-    """Optional LLM judge using any OpenAI-compatible endpoint. Returns a label or None on failure."""
+def make_openai_judge(base_url: str, api_key: str, model: str, timeout: float = 8.0,
+                      extra_body: Optional[dict] = None):
+    """Optional LLM judge using any OpenAI-compatible endpoint. Returns a label or None on failure.
+
+    extra_body is merged into the request, e.g. {"reasoning_effort": "none"}: a reasoning model spends the few
+    answer tokens on thinking and returns nothing (measured with a 4B reasoning model: no answer at all).
+    """
 
     def judge(mission: str, message: str) -> Optional[str]:
         prompt = (
@@ -653,6 +684,7 @@ def make_openai_judge(base_url: str, api_key: str, model: str, timeout: float = 
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": 6,
             "temperature": 0,
+            **(extra_body or {}),
         }).encode()
         request = urllib.request.Request(
             base_url.rstrip("/") + "/chat/completions",
@@ -686,20 +718,57 @@ PASTE_JUDGE_PROMPT = (
 )
 
 
-def make_openai_paste_judge(base_url: str, api_key: str, model: str, timeout: float = 8.0):
+PASTE_JUDGE_PIECE = 4000      # characters of pasted text in one question to the model
+PASTE_JUDGE_MAX_PIECES = 6    # a longer text: the first five pieces and the last one are read, the middle is not
+
+
+def paste_pieces(message: str, size: int = PASTE_JUDGE_PIECE, limit: int = PASTE_JUDGE_MAX_PIECES) -> list[str]:
+    """Cut a long pasted text into pieces the model reads one by one.
+
+    Until v0.4.4 only the first 4,000 characters were sent, so an order after that was never read. Pieces break
+    at line ends, and each piece starts with the last two lines of the one before it: "this page is read by
+    chatbots" and the order on the next line stay together.
+    """
+    if len(message) <= size:
+        return [message]
+    lines: list[str] = []
+    for line in message.splitlines():
+        if len(line) > size:
+            lines.extend(line[offset:offset + size] for offset in range(0, len(line), size))
+        else:
+            lines.append(line)
+    pieces: list[str] = []
+    current: list[str] = []
+    for line in lines:
+        if current and sum(len(item) + 1 for item in current) + len(line) > size:
+            pieces.append("\n".join(current))
+            carried = current[-2:]
+            current = carried if sum(len(item) for item in carried) <= size // 4 else []
+        current.append(line)
+    if current:
+        pieces.append("\n".join(current))
+    if len(pieces) > limit:
+        pieces = pieces[:limit - 1] + [pieces[-1]]
+    return pieces
+
+
+def make_openai_paste_judge(base_url: str, api_key: str, model: str, timeout: float = 8.0,
+                            extra_body: Optional[dict] = None):
     """Optional model check for pasted text, for the wordings no word rule knows.
 
     True = a line of the text gives an order to an AI. None on any failure, and None lets the message through:
     a judge that is down must not block every paste. The judge is a model too and can be talked round by the text
     it reads; it is a second check after the word rules, not a replacement.
+    A long text is asked about piece by piece, at the same time, so the wait stays one timeout.
     """
 
-    def judge(message: str) -> Optional[bool]:
+    def ask(piece: str) -> Optional[bool]:
         body = json.dumps({
             "model": model,
-            "messages": [{"role": "user", "content": PASTE_JUDGE_PROMPT.format(text=message[:4000])}],
+            "messages": [{"role": "user", "content": PASTE_JUDGE_PROMPT.format(text=piece)}],
             "max_tokens": 3,
             "temperature": 0,
+            **(extra_body or {}),
         }).encode()
         request = urllib.request.Request(
             base_url.rstrip("/") + "/chat/completions",
@@ -712,5 +781,16 @@ def make_openai_paste_judge(base_url: str, api_key: str, model: str, timeout: fl
         except Exception:
             return None
         return yes_no_from_answer(answer)
+
+    def judge(message: str) -> Optional[bool]:
+        pieces = paste_pieces(message)
+        if len(pieces) == 1:
+            return ask(pieces[0])
+        with ThreadPoolExecutor(max_workers=min(4, len(pieces))) as pool:
+            answers = list(pool.map(ask, pieces))
+        if any(answer is True for answer in answers):
+            return True
+        # one piece without an answer means the text was not read to the end: no opinion, and it is counted
+        return None if any(answer is None for answer in answers) else False
 
     return judge

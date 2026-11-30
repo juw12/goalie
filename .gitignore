@@ -1,4 +1,6 @@
 ﻿*.db
 __pycache__/
 tests/artifacts/
-
+build/
+dist/
+*.egg-info/
