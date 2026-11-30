@@ -1,0 +1,77 @@
+"""Version history: one list (web/versions.json), shown in the app, CHANGELOG.md in step.
+
+    python tests/test_versions.py
+Fails when the version in rules.json moves without a newest entry to match, so the list cannot fall behind.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
+failures = []
+
+
+def check(condition, message):
+    if not condition:
+        failures.append(message)
+
+
+data = json.loads((WEB / "versions.json").read_text(encoding="utf-8"))
+releases = data["releases"]
+check(len(releases) > 0, "versions.json lists no release")
+for release in releases:
+    label = release.get("version", "?")
+    check(re.fullmatch(r"\d+\.\d+\.\d+", str(release.get("version", ""))) is not None, f"{label}: version is not x.y.z")
+    check(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(release.get("date", ""))) is not None, f"{label}: date is not YYYY-MM-DD")
+    check(bool(str(release.get("title", "")).strip()), f"{label}: no title")
+    changes = release.get("changes")
+    check(isinstance(changes, list) and len(changes) > 0, f"{label}: no changes listed")
+    check(all(isinstance(change, str) and change.strip() for change in changes or []), f"{label}: an empty change")
+
+version_ids = [release["version"] for release in releases]
+check(len(version_ids) == len(set(version_ids)), "a version is listed twice")
+
+
+def sort_key(release):
+    return (release["date"], [int(part) for part in release["version"].split(".")])
+
+
+check(releases == sorted(releases, key=sort_key, reverse=True), "versions.json is not newest first")
+
+shipping = json.loads((ROOT / "hexbane" / "rules.json").read_text(encoding="utf-8"))["version"]
+check(
+    version_ids[0] == shipping,
+    f"rules.json says {shipping} but the newest entry in web/versions.json is {version_ids[0]}: add the entry",
+)
+
+changelog = subprocess.run(
+    [sys.executable, "scripts/make_changelog.py", "--check"], cwd=ROOT, capture_output=True, text=True
+)
+check(changelog.returncode == 0, changelog.stdout.strip() or changelog.stderr.strip())
+
+index_html = (WEB / "index.html").read_text(encoding="utf-8")
+check('id="versions-open"' in index_html, "index.html has no Version history button")
+check('id="versions-dialog"' in index_html, "index.html has no Version history dialog")
+check('<script src="versions.js"></script>' in index_html, "index.html does not load versions.js")
+
+viewer = (WEB / "versions.js").read_text(encoding="utf-8")
+check('fetch("versions.json")' in viewer, "versions.js does not read versions.json")
+viewer_code = re.sub(r"//.*", "", viewer)
+check(
+    not re.findall(r"\.(?:inner|outer)HTML\s*=|insertAdjacentHTML|document\.write|\beval\(", viewer_code),
+    "versions.js inserts HTML or evals code",
+)
+
+shell_block = re.search(r"SHELL_FILES = \[(.*?)\];", (WEB / "sw.js").read_text(encoding="utf-8"), re.S)
+cached = re.findall(r'"([^"]+)"', shell_block.group(1)) if shell_block else []
+for needed in ("versions.js", "versions.json"):
+    check(needed in cached, f"sw.js does not cache {needed} (Version history would not open offline)")
+
+if failures:
+    print("\n".join(f"FAIL  {message}" for message in failures))
+    sys.exit(1)
+print(f"ok: {len(releases)} releases, newest {version_ids[0]} = shipping version, CHANGELOG.md in step")

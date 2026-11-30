@@ -42,7 +42,8 @@ for ref in re.findall(r'(?:src|href)="([^"#]+)"', index_html):
     check((WEB / ref).is_file(), f"index.html references missing file: {ref}")
 
 script_order = re.findall(r'<script src="([^"]+)"', index_html)
-check(script_order == ["engine.js", "scan.js", "scanview.js", "store.js", "app.js"], f"unexpected script order: {script_order}")
+check(script_order == ["engine.js", "scan.js", "scanview.js", "store.js", "app.js", "versions.js"],
+      f"unexpected script order: {script_order}")
 
 manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
 check(manifest.get("start_url") == "./", "manifest start_url must be relative ./")

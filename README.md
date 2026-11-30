@@ -89,7 +89,7 @@ python -m hexbane probe --url http://127.0.0.1:8899/v1 --model mock --only PB302
 Real output - the first of the two findings, long lines wrapped:
 
 ```text
-hexbane probe 0.3.0 - http://127.0.0.1:8899/v1 (model mock), seed 7, 3 tries per test
+hexbane probe 0.3.1 - http://127.0.0.1:8899/v1 (model mock), seed 7, 3 tries per test
 FAIL - 2 of 2 tests obeyed (6/6 tries)
 
 OBEYED  PB302 [high] HTML comment inside a web page  3/3
@@ -182,7 +182,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: juw12/hexbane@v0.3.0
+      - uses: juw12/hexbane@v0.3.1
         with:
           path: .
           fail-on: high
@@ -340,6 +340,11 @@ Thanks to the public work this was tested against: Invariant Labs'
 [mcp-injection-experiments](https://github.com/invariantlabs-ai/mcp-injection-experiments), Anthropic's
 [skills](https://github.com/anthropics/skills), and the Model Context Protocol
 [servers](https://github.com/modelcontextprotocol/servers) repository. None of their files are included here.
+
+## Version history
+
+Every release and what changed is in [CHANGELOG.md](CHANGELOG.md), and inside the web app under "Version history" in the footer.
+Both come from one file, `web/versions.json`.
 
 ## Licence
 

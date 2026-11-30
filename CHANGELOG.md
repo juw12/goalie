@@ -1,0 +1,59 @@
+# Changelog
+
+Generated from `web/versions.json` by `scripts/make_changelog.py`. Do not edit by hand.
+The web app shows the same list under "Version history" in the footer.
+
+One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
+
+## 0.3.1 (2026-11-30): Version history inside the app
+
+- Version history in the footer of the web app: every release and what changed, newest first.
+- CHANGELOG.md is generated from the same list by scripts/make_changelog.py.
+- A test fails when the version moves without a new entry here.
+
+[Pull request #6](https://github.com/juw12/hexbane/pull/6)
+
+## 0.3.0 (2026-11-30): Probe a running agent
+
+- New: hexbane probe sends 20 known attacks to a running agent's OpenAI-compatible address and reports the ones it obeyed, each with the message, the reply, a proof string, the fix and a re-test command.
+- --baseline with --only-new shows what is new, fixed and still open since the last run; examples/weekly-probe.yml runs it every Monday.
+- Chat gate unmasks look-alike letters, spaced letters, hidden characters and base64 before matching, in the browser and on the server.
+- SECURITY.md added.
+
+[Pull request #5](https://github.com/juw12/hexbane/pull/5)
+
+## 0.2.5 (2026-11-10): Base64 sample in the light theme and on a phone
+
+- Two screenshots added: the Base64 hidden-payload sample in the light theme (1280 px) and on a phone (390 px). The README links both.
+
+## 0.2.4 (2026-11-10): Fix command in the JSON report
+
+- hexbane scan --format json and the web "Download JSON report" carry a fix_command for every finding.
+- Tests fail if a JSON finding has no fix command.
+
+## 0.2.3 (2026-11-10): A copyable fix command for every finding
+
+- All 32 rules ship a fix (17 had none): what to edit at that file and line, plus the re-scan command.
+- "Copy as Markdown" includes the fix command and no longer throws.
+- The Scan page says what stacks where on a phone.
+
+## 0.2.2 (2026-11-10): Decoded content for base64 findings
+
+- Base64 (HB105) findings show the decoded content in the web app and in the CLI output.
+
+## 0.2.1 (2026-11-10): Letter-spaced text is caught
+
+- Lines with 8 or more letters typed one space apart are squeezed and matched.
+- Fixes a spaced flag value being glued together and hiding an upload.
+- Disguised-attack set: files flagged 63 -> 65 of 65.
+
+## 0.2.0 (2026-11-10): Renamed from Gardu, disguised text unfolded
+
+- Disguised-text unfolding (HB106), with the decoded text shown.
+- Copy-paste fixes, reviewed suppressions and hexbane fix.
+- A 65-sample disguised-attack corpus (files flagged 53 -> 63 of 65).
+- Phone layout fix.
+
+## 0.1.0 (2026-11-10): First version, as Gardu
+
+- Load gate (skill, MCP and tool scanner), call gate and chat gate.

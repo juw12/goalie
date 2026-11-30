@@ -66,11 +66,20 @@
 <footer class="footer">
   Scans and chats run in your browser; nothing is uploaded. Hexbane matches known patterns, so PASS means "nothing known-bad found", not "safe".
   <a href="https://github.com/juw12/hexbane" rel="noopener">Source, CLI, GitHub Action and self-hosted server</a>
+  <button type="button" class="small" id="versions-open">Version history</button>
 </footer>
+<dialog class="versions-dialog" id="versions-dialog" aria-labelledby="versions-title">
+  <div class="versions-head">
+    <h2 id="versions-title">Version history</h2>
+    <button type="button" class="small" id="versions-close">Close</button>
+  </div>
+  <div class="versions-list" id="versions-list"></div>
+</dialog>
 <script src="engine.js"></script>
 <script src="scan.js"></script>
 <script src="scanview.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
+<script src="versions.js"></script>
 </body>
 </html>
