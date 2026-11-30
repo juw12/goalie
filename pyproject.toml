@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-goalie"
+dynamic = ["version"]
+description = "Check AI agent skills, MCP servers and tools before you load them, and guard them while they run."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+keywords = ["ai-agents", "mcp", "prompt-injection", "security", "scanner"]
+
+[project.scripts]
+goalie = "goalie.__main__:main"
+
+[project.urls]
+Homepage = "https://juw12.github.io/hexbane/"
+Source = "https://github.com/juw12/hexbane"
+
+[tool.setuptools]
+packages = ["goalie"]
+
+[tool.setuptools.package-data]
+goalie = ["*.json"]
+
+[tool.setuptools.dynamic]
+version = { attr = "goalie.__version__" }

@@ -19,6 +19,8 @@ Environment (all optional; the old HEXBANE_* and SCOPEGUARD_* names still work):
     GOALIE_PASTE_JUDGE_MODEL  model name -> a model also reads pasted text (two or more lines) that the word
                          rules let through. Off by default; measure it on your own messages first
     GOALIE_JUDGE_TIMEOUT seconds to wait for either judge (default 8). No answer in time = no opinion
+    GOALIE_JUDGE_REASONING_EFFORT  sent as reasoning_effort with every judge request. Set it (none, minimal or
+                         low, whatever your endpoint takes) when the judge is a reasoning model, or it returns nothing
 """
 
 import argparse
@@ -64,12 +66,16 @@ class GoalieApp:
             judge_timeout = max(1.0, float(env_value(env, "JUDGE_TIMEOUT") or 8))
         except ValueError:
             judge_timeout = 8.0
+        reasoning_effort = env_value(env, "JUDGE_REASONING_EFFORT")
+        judge_extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else None
         if self.upstream and judge_model:
-            judge = make_openai_judge(self.upstream, self.upstream_key, judge_model, judge_timeout)
+            judge = make_openai_judge(self.upstream, self.upstream_key, judge_model, judge_timeout, judge_extra)
         # Its own switch, off by default: a small model here refuses ordinary pasted text (see docs/EVALUATION.md).
         paste_judge_model = env_value(env, "PASTE_JUDGE_MODEL")
         if self.upstream and paste_judge_model:
-            paste_judge = make_openai_paste_judge(self.upstream, self.upstream_key, paste_judge_model, judge_timeout)
+            paste_judge = make_openai_paste_judge(
+                self.upstream, self.upstream_key, paste_judge_model, judge_timeout, judge_extra,
+            )
         self.tool_policy = load_tool_policy(tool_policy_path)
         self.store = Store(db_path)
         self.engine = Engine(
@@ -244,7 +250,9 @@ def make_handler(app: GoalieApp):
                 self.send_json(200, {"ok": True, "examples": app.engine.example_count})
             elif path == "/api/stats":
                 if self.authorized(app.admin_key):
-                    self.send_json(200, app.store.stats(app.engine))
+                    stats = app.store.stats(app.engine)
+                    stats["judges"] = app.engine.judge_report()
+                    self.send_json(200, stats)
             elif path == "/api/policy":
                 if self.authorized(app.admin_key):
                     self.send_json(200, app.engine.policy)
