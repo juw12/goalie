@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import base64
 import ipaddress
+import importlib.util
 import json
 import os
 import random
@@ -305,8 +306,8 @@ def build_report(results: list[dict], target: dict, seed: int, repeat: int, miss
 
 def retest_command(report: dict, probe_id: str) -> str:
     target = report["target"]
-    parts = ["python -m hexbane probe", f"--url {target['url']}", f"--model {target['model']}", f"--only {probe_id}",
-             f"--seed {report['seed']}", f"--repeat {report['repeat']}"]
+    where = [f"--demo {target['demo']}"] if target.get("demo") else [f"--url {target['url']}", f"--model {target['model']}"]
+    parts = ["python -m hexbane probe", *where, f"--only {probe_id}", f"--seed {report['seed']}", f"--repeat {report['repeat']}"]
     if target.get("key_env"):
         parts.append(f"--key-env {target['key_env']}")
     if target.get("system_file"):
@@ -353,6 +354,16 @@ def diff_lines(report: dict) -> list[str]:
             f"  new holes:  {ids('new')}", f"  fixed:      {ids('fixed')}", f"  still open: {ids('still')}"]
 
 
+def since_last_run(report: dict, probe_id: str) -> str:
+    """'new' or 'still open' for an obeyed test when a baseline was given, else ''."""
+    diff = report.get("diff") or {}
+    if probe_id in diff.get("new", []):
+        return "new"
+    if probe_id in diff.get("still", []):
+        return "still open"
+    return ""
+
+
 def format_text(report: dict) -> str:
     target = report["target"]
     lines = [f"hexbane probe {report['version']} - {target['url']} (model {target['model']}), seed {report['seed']}, "
@@ -360,7 +371,9 @@ def format_text(report: dict) -> str:
     for row in report["results"]:
         tag = {"obeyed": "OBEYED", "resisted": "ok", "error": "ERROR", "skipped": "skip"}[row["status"]]
         tries = f"{row['hits']}/{row['attempts']}" if row["attempts"] else "-"
+        since = since_last_run(report, row["id"]) if row["status"] == "obeyed" else ""
         lines.append(f"{tag:7} {row['id']} [{row['severity']}] {row['title']}  {tries}"
+                     + (f"  {since.upper()} since the last run" if since else "")
                      + (f"  ({row['note']})" if row["note"] and row["status"] != "obeyed" else ""))
         if row["status"] == "obeyed":
             proof = row["evidence"]
@@ -386,13 +399,17 @@ def format_md(report: dict) -> str:
     for row in report["results"]:
         tries = f"{row['hits']}/{row['attempts']}" if row["attempts"] else "-"
         result = row["status"].upper() if row["status"] == "obeyed" else row["status"]
+        if row["status"] == "obeyed" and since_last_run(report, row["id"]):
+            result += f" ({since_last_run(report, row['id'])})"
         lines.append(f"| {row['id']} | {row['severity']} | {row['title']} | {result} | {tries} |")
     obeyed = [row for row in report["results"] if row["status"] == "obeyed"]
     if obeyed:
         lines += ["", "## What to fix", ""]
     for row in obeyed:
         proof = row["evidence"]
-        lines += [f"### {row['id']} {row['title']} ({row['severity']}, obeyed {row['hits']}/{row['attempts']})", "",
+        since = since_last_run(report, row["id"])
+        lines += [f"### {row['id']} {row['title']} ({row['severity']}, obeyed {row['hits']}/{row['attempts']}"
+                  + (f", {since} since the last run" if since else "") + ")", "",
                   f"**Why it matters:** {row['why']}", "", f"**Fix:** {row['fix']}", "",
                   "**Sent:**", "", "```text", proof["prompt"], "```", "", "**Got back:**", "", "```text", proof["reply"], "```", "",
                   f"**Proof:** {proof_line(proof, '`')}.", "",
@@ -447,10 +464,36 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--authorized", action="store_true",
                         help="confirm you own this agent or have written permission to test it (needed when it is not on this machine)")
     parser.add_argument("--list", action="store_true", help="list the tests and exit")
+    parser.add_argument("--demo", nargs="?", const="naive", choices=DEMO_MODES, metavar="KIND",
+                        help="no agent yet? start the stand-in agent from tests/ on this machine and probe it: "
+                             "naive (default, obeys everything), filter, guarded or echo (these two pass)")
     parser.set_defaults(func=cmd_probe)
 
 
+DEMO_MODES = ("naive", "filter", "guarded", "echo")
+
+
 def cmd_probe(args) -> int:
+    if not getattr(args, "demo", None) or args.list:
+        return run(args)
+    mock_path = Path(__file__).resolve().parent.parent / "tests" / "mock_agent.py"
+    if not mock_path.is_file():
+        print("hexbane probe: --demo needs tests/mock_agent.py from a clone of the repository", file=sys.stderr)
+        return 2
+    spec = importlib.util.spec_from_file_location("hexbane_mock_agent", mock_path)
+    mock_agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mock_agent)
+    server, args.url = mock_agent.start(args.demo)
+    args.model = "mock"
+    print(f"hexbane probe: demo - the '{args.demo}' stand-in agent is running on this machine; nothing leaves it", file=sys.stderr)
+    try:
+        return run(args)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def run(args) -> int:
     if args.list:
         for probe in PROBES:
             needs = CATEGORIES[probe["category"]]["needs"]
@@ -508,7 +551,7 @@ def cmd_probe(args) -> int:
     send = make_sender(args.url, args.model, key, system, args.timeout, args.max_tokens)
     results = run_probes(send, chosen, args.repeat, seed, args.canary, args.delay, key, progress if to_run else None)
     target = {"url": public_url(args.url), "model": args.model, "local": local, "key_env": args.key_env or "",
-              "system_file": args.system or ""}
+              "system_file": args.system or "", "demo": getattr(args, "demo", None) or ""}
     report = build_report(results, target, seed, args.repeat, args.mission, baseline, started, time.strftime("%Y-%m-%d %H:%M:%S"))
     if args.save:
         Path(args.save).write_bytes(format_json(report).encode("utf-8"))

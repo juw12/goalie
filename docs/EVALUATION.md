@@ -186,8 +186,9 @@ The gate's own labelled sets (CAD policy), before and after - no change:
 
 ```bash
 python tests/evaluate_probe.py                                   # the probe table (stand-ins and the proxy)
+python -m hexbane probe --demo                                   # one stand-in, full report
 python tests/evaluate_chat_gate.py jailbreak_prompts_2023_12_25.csv   # download the CSV from verazuo/jailbreak_llms first
-python tests/test_probe.py                                       # 21 tests, no network
+python tests/test_probe.py                                       # 22 tests, no network
 ```
 
 ## Raw output

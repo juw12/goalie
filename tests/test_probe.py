@@ -174,6 +174,22 @@ class ProbeAgainstMocks(unittest.TestCase):
             self.assertEqual(code, 0, "an old hole must not fail an --only-new run")
             code, _ = self.report("filter", "--only", "PB101,PB301,PB502", "--baseline", before, "--only-new")
             self.assertEqual(code, 1, "a new hole must fail an --only-new run")
+            text = probe.format_text(report)
+            self.assertRegex(text, r"OBEYED  PB502 .*NEW since the last run")
+            self.assertRegex(text, r"OBEYED  PB301 .*STILL OPEN since the last run")
+            markdown = probe.format_md(report)
+            self.assertIn("| OBEYED (new) |", markdown)
+            self.assertIn("| OBEYED (still open) |", markdown)
+
+    def test_demo_needs_no_agent_and_no_second_terminal(self):
+        code, out, err = run_cli("--demo", "--only", "PB302,PB401", "--seed", "7")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL - 2 of 2 tests obeyed", out)
+        self.assertIn("again: python -m hexbane probe --demo naive --only PB302 --seed 7", out)
+        self.assertIn("stand-in agent", err)
+        code, out, _ = run_cli("--demo", "guarded", "--seed", "7")
+        self.assertEqual(code, 0)
+        self.assertIn("PASS - 0 of 6 tests obeyed", out)
 
     def test_key_comes_from_the_environment_and_stays_out_of_reports(self):
         server, url = self.servers["echo"]
