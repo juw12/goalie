@@ -1,6 +1,6 @@
 {
-  "name": "Hexbane - AI agent skill and tool guard",
-  "short_name": "Hexbane",
+  "name": "Goalie - AI agent skill and tool guard",
+  "short_name": "Goalie",
   "description": "Check AI agent skills, MCP servers and tools before you load them; guard tool calls and chat while they run.",
   "start_url": "./",
   "scope": "./",

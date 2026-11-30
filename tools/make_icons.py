@@ -1,4 +1,4 @@
-"""Draw the Hexbane app icons: a hexagon broken by a slash ("breaks the hex").
+"""Draw the Goalie app icons: a hexagon with a bar across it (the shot stops here).
 
     python tools/make_icons.py
 
@@ -44,7 +44,7 @@ def draw_icon(size: int) -> Image.Image:
     corners = hexagon(centre, centre, radius)
     draw.line(corners + corners[:2], fill=HEX_BLUE, width=round(ring), joint="curve")
 
-    # The slash that breaks the hex, with a background-coloured halo so it reads as a cut.
+    # The bar across the hexagon, with a background-coloured halo so it reads as a cut.
     start = (centre - radius * 0.62, centre + radius * 0.52)
     end = (centre + radius * 0.62, centre - radius * 0.52)
     halo = round(ring * 2.3)

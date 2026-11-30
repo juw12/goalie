@@ -1,6 +1,6 @@
 # Files that contain attack examples on purpose (rules, samples, tests, docs about attacks).
 # Everything else in this repository must scan clean at 'high' - CI checks that with the action itself.
-hexbane/rules.json
+goalie/rules.json
 web/rules.json
 web/scan.js
 web/scanview.js
@@ -11,6 +11,7 @@ tests/
 ui-tests/
 server/tests.py
 server/eval_set*.json
+server/eval_pasted*.json
 docs/
 README.md
 # Chat gate: jailbreak detection patterns and example jailbreak messages
@@ -19,6 +20,6 @@ server/engine.py
 web/policies/
 server/policy_*.json
 # Call-gate policy: its deny list names credential paths so they can be blocked
-hexbane/policy_default.json
-# Probe: the harmless test attacks 'hexbane probe' sends to a running agent
-hexbane/probes.json
+goalie/policy_default.json
+# Probe: the harmless test attacks 'goalie probe' sends to a running agent
+goalie/probes.json

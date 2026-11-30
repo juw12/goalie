@@ -17,8 +17,8 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "screenshots"
 
 
 def launch_options() -> dict:
-    """Edge locally (Windows); plain Playwright Chromium in CI (HEXBANE_BROWSER=chromium)."""
-    if os.environ.get("HEXBANE_BROWSER", "msedge") == "chromium":
+    """Edge locally (Windows); plain Playwright Chromium in CI (GOALIE_BROWSER=chromium)."""
+    if os.environ.get("GOALIE_BROWSER", "msedge") == "chromium":
         return {"headless": True}
     return {"channel": "msedge", "headless": True}
 

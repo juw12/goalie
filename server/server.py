@@ -1,7 +1,7 @@
 """
-Hexbane server - one drop-in guard for an AI assistant and its tools. Standard library only.
+Goalie server - one drop-in guard for an AI assistant and its tools. Standard library only.
 
-    python server.py --policy policy_cad_assistant.json --port 8787      (or: python -m hexbane serve)
+    python server.py --policy policy_cad_assistant.json --port 8787      (or: python -m goalie serve)
 
 Three gates in one process:
     chat gate   POST /v1/check, /v1/chat/completions  keeps users on the assistant's mission (ex-ScopeGuard)
@@ -9,12 +9,12 @@ Three gates in one process:
     call gate   POST /v1/tool-call, /v1/tool-output   checks each tool call and tool result at run time;
                 the chat proxy applies it automatically to tool calls and tool results it relays
 
-Environment (all optional; the old SCOPEGUARD_* names still work):
-    HEXBANE_API_KEY       bearer key required on /v1/*  (your app -> Hexbane)
-    HEXBANE_ADMIN_KEY     bearer key required on /api/* (dashboard; open it as /#key=...)
-    HEXBANE_UPSTREAM      OpenAI-compatible base URL, e.g. https://api.openai.com/v1
-    HEXBANE_UPSTREAM_KEY  key for the upstream LLM
-    HEXBANE_JUDGE_MODEL   model name -> enables the LLM judge for low-confidence messages
+Environment (all optional; the old HEXBANE_* and SCOPEGUARD_* names still work):
+    GOALIE_API_KEY       bearer key required on /v1/*  (your app -> Goalie)
+    GOALIE_ADMIN_KEY     bearer key required on /api/* (dashboard; open it as /#key=...)
+    GOALIE_UPSTREAM      OpenAI-compatible base URL, e.g. https://api.openai.com/v1
+    GOALIE_UPSTREAM_KEY  key for the upstream LLM
+    GOALIE_JUDGE_MODEL   model name -> enables the LLM judge for low-confidence messages
 """
 
 import argparse
@@ -35,19 +35,19 @@ from store import Store
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from hexbane.scanner import scan_files  # noqa: E402  (package lives next to server/)
-from hexbane.toolgate import check_call, check_output, load_policy as load_tool_policy, quarantine_notice  # noqa: E402
+from goalie.scanner import scan_files  # noqa: E402  (package lives next to server/)
+from goalie.toolgate import check_call, check_output, load_policy as load_tool_policy, quarantine_notice, strip_images  # noqa: E402
 
 MAX_BODY_BYTES = 64 * 1024
 MAX_SCAN_BYTES = 4 * 1024 * 1024
 
 
 def env_value(env: dict, name: str) -> str:
-    """HEXBANE_<name>, falling back to the old SCOPEGUARD_<name> so existing setups keep working."""
-    return env.get("HEXBANE_" + name) or env.get("SCOPEGUARD_" + name, "")
+    """GOALIE_<name>, falling back to the old HEXBANE_<name> and SCOPEGUARD_<name> so existing setups keep working."""
+    return env.get("GOALIE_" + name) or env.get("HEXBANE_" + name) or env.get("SCOPEGUARD_" + name, "")
 
 
-class HexbaneApp:
+class GoalieApp:
     def __init__(self, policy_path: Path, db_path: Path, env: dict | None = None, tool_policy_path: Path | None = None):
         env = dict(os.environ if env is None else env)
         self.api_key = env_value(env, "API_KEY")
@@ -114,11 +114,21 @@ class HexbaneApp:
                     choice["finish_reason"] = "stop"
                     blocked = [d for d in decisions if d["decision"] == "deny"]
                     message["content"] = (message.get("content") or "") + (
-                        "\n[Hexbane blocked a tool call: " + "; ".join(r["detail"] for d in blocked for r in d["reasons"][:1]) + "]")
+                        "\n[Goalie blocked a tool call: " + "; ".join(r["detail"] for d in blocked for r in d["reasons"][:1]) + "]")
         return decisions
 
+    def gate_reply_images(self, payload: dict) -> list[str]:
+        """Call gate, outbound: take images from unlisted hosts out of the reply before a chat window loads them."""
+        removed: list[str] = []
+        for choice in payload.get("choices", []) if isinstance(payload, dict) else []:
+            message = choice.get("message") if isinstance(choice, dict) else None
+            if isinstance(message, dict) and isinstance(message.get("content"), str):
+                message["content"], hosts = strip_images(self.tool_policy, message["content"])
+                removed += hosts
+        return sorted(set(removed))
 
-ScopeGuardApp = HexbaneApp  # old name, kept for existing integrations
+
+HexbaneApp = ScopeGuardApp = GoalieApp  # old names, kept for existing integrations
 
 
 def decision_payload(event_id: int, decision) -> dict:
@@ -156,14 +166,15 @@ def completion_response(model: str, text: str, guard_info: dict) -> dict:
             "finish_reason": "stop",
         }],
         "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        "hexbane": guard_info,
+        "goalie": guard_info,
+        "hexbane": guard_info,  # old names, kept for existing integrations
         "scopeguard": guard_info,
     }
 
 
-def make_handler(app: HexbaneApp):
+def make_handler(app: GoalieApp):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "Hexbane/0.1"
+        server_version = "Goalie/0.1"
 
         def log_message(self, format, *args):
             pass
@@ -266,7 +277,7 @@ def make_handler(app: HexbaneApp):
             if data is None:
                 return
             if data.get("stream"):
-                self.send_json(400, {"error": "streaming is not supported by Hexbane yet; send stream=false"})
+                self.send_json(400, {"error": "streaming is not supported by Goalie yet; send stream=false"})
                 return
             messages = data.get("messages")
             if not isinstance(messages, list) or not messages:
@@ -276,8 +287,8 @@ def make_handler(app: HexbaneApp):
             event_id, decision = app.guard(user, last_user_text(messages))
             info = decision_payload(event_id, decision)
             info["tool_results"] = app.gate_tool_results(messages)
-            headers = {"X-Hexbane-Action": decision.action, "X-ScopeGuard-Action": decision.action}
-            model = str(data.get("model", "hexbane"))
+            headers = {"X-Goalie-Action": decision.action, "X-Hexbane-Action": decision.action, "X-ScopeGuard-Action": decision.action}
+            model = str(data.get("model", "goalie"))
 
             if not info["allowed"]:
                 self.send_json(200, completion_response(model, decision.reply, info), headers)
@@ -287,7 +298,7 @@ def make_handler(app: HexbaneApp):
                 data["messages"] = [{"role": "system", "content": decision.reply}] + messages
 
             if not app.upstream:
-                mock = f"[mock LLM - set HEXBANE_UPSTREAM to forward] Would answer: {last_user_text(messages)[:200]}"
+                mock = f"[mock LLM - set GOALIE_UPSTREAM to forward] Would answer: {last_user_text(messages)[:200]}"
                 self.send_json(200, completion_response(model, mock, info), headers)
                 return
 
@@ -300,12 +311,14 @@ def make_handler(app: HexbaneApp):
                 with open_url(request, 120) as response:
                     upstream_payload = json.loads(response.read())
             except urllib.error.HTTPError as error:
-                self.send_json(502, {"error": f"upstream HTTP {error.code}", "hexbane": info}, headers)
+                self.send_json(502, {"error": f"upstream HTTP {error.code}", "goalie": info}, headers)
                 return
             except Exception as error:
-                self.send_json(502, {"error": f"upstream unreachable: {error}", "hexbane": info}, headers)
+                self.send_json(502, {"error": f"upstream unreachable: {error}", "goalie": info}, headers)
                 return
             info["tool_calls"] = app.gate_tool_calls(upstream_payload)
+            info["images_removed"] = app.gate_reply_images(upstream_payload)
+            upstream_payload["goalie"] = info
             upstream_payload["hexbane"] = info
             upstream_payload["scopeguard"] = info
             self.send_json(200, upstream_payload, headers)
@@ -366,9 +379,10 @@ def make_handler(app: HexbaneApp):
             if data is None:
                 return
             message = str(data.get("message", ""))
-            if app.engine.is_abuse(message):
+            abuse_reason = app.engine.abuse_reason(message)
+            if abuse_reason:
                 self.send_json(200, {"label": "abuse", "action": "BLOCK", "scores": {}, "uncertain": False,
-                                     "reason": "jailbreak / prompt-injection pattern"})
+                                     "reason": abuse_reason})
                 return
             result = app.engine.classify(message)
             action = {"in_scope": "ALLOW", "adjacent": "ADJACENT", "out_of_scope": "REDIRECT"}[result.label]
@@ -396,22 +410,22 @@ def make_handler(app: HexbaneApp):
     return Handler
 
 
-def create_server(app: HexbaneApp, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
+def create_server(app: GoalieApp, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
     return ThreadingHTTPServer((host, port), make_handler(app))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Hexbane - guard an AI assistant and its tools")
+    parser = argparse.ArgumentParser(description="Goalie - guard an AI assistant and its tools")
     parser.add_argument("--policy", default=str(HERE / "policy_cad_assistant.json"), help="chat-gate mission policy")
-    parser.add_argument("--tool-policy", default=None, help="call-gate policy (default: hexbane/policy_default.json)")
-    parser.add_argument("--db", default=str(HERE / "hexbane.db"))
+    parser.add_argument("--tool-policy", default=None, help="call-gate policy (default: goalie/policy_default.json)")
+    parser.add_argument("--db", default=str(HERE / "goalie.db"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
     args = parser.parse_args()
 
-    app = HexbaneApp(Path(args.policy), Path(args.db), tool_policy_path=Path(args.tool_policy) if args.tool_policy else None)
+    app = GoalieApp(Path(args.policy), Path(args.db), tool_policy_path=Path(args.tool_policy) if args.tool_policy else None)
     server = create_server(app, args.host, args.port)
-    print(f"Hexbane running: http://{args.host}:{args.port}/  (mission policy: {app.engine.policy['name']})")
+    print(f"Goalie running: http://{args.host}:{args.port}/  (mission policy: {app.engine.policy['name']})")
     print("  chat gate: POST /v1/check, /v1/chat/completions | load gate: POST /v1/scan | "
           "call gate: POST /v1/tool-call, /v1/tool-output | dashboard at /")
     try:

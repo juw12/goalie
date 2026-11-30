@@ -1,18 +1,18 @@
-"""Hexbane for Windows and macOS: the Hexbane web app in its own window.
+"""Goalie for Windows and macOS: the Goalie web app in its own window.
 
     Windows  Microsoft Edge WebView2 (part of Windows 10 and 11), through pywebview
     macOS    the system WebKit (WKWebView), through pywebview
 
 The window opens https://juw12.github.io/hexbane/ and keeps its browser data (what you saved in it) in a per-user
-folder, so everything is still there the next time Hexbane opens. Because the window loads the live site, every
+folder, so everything is still there the next time Goalie opens. Because the window loads the live site, every
 push to main reaches the desktop app on its next launch; the app shell itself only changes when
 desktop/shell.json gets a new version. Links to other sites open in the default browser. Without WebView2
-Hexbane opens in the default browser instead.
+Goalie opens in the default browser instead.
 
-Opening Hexbane while its window is open brings that window to the front; `Hexbane --stop` closes it.
+Opening Goalie while its window is open brings that window to the front; `Goalie --stop` closes it.
 
-Automated checks: HEXBANE_WINDOW_TEST=<report.json> makes the window write a report once the page has
-loaded and then close itself; HEXBANE_DESKTOP_URL overrides the address.
+Automated checks: GOALIE_WINDOW_TEST=<report.json> makes the window write a report once the page has
+loaded and then close itself; GOALIE_DESKTOP_URL overrides the address.
 """
 
 import hmac
@@ -27,8 +27,8 @@ import time
 import urllib.request
 import webbrowser
 
-TITLE = "Hexbane"
-APP_URL = os.environ.get("HEXBANE_DESKTOP_URL") or "https://juw12.github.io/hexbane/"
+TITLE = "Goalie"
+APP_URL = os.environ.get("GOALIE_DESKTOP_URL") or "https://juw12.github.io/hexbane/"
 DEFAULT_SIZE = (1280, 860)
 MIN_SIZE = (420, 560)
 LIGHT_BACKGROUND = "#0f1420"
@@ -39,15 +39,15 @@ TEST_TIMEOUT = 60
 PAGE_SCRIPT = (
     "JSON.stringify({title: document.title, url: location.href, userAgent: navigator.userAgent,"
     " app: !!(document.getElementById('view') && document.getElementById('view').children.length),"
-    " storage: (function () { try { localStorage.setItem('hexbane.desktop.check', '1');"
-    " return localStorage.getItem('hexbane.desktop.check') === '1'; } catch (e) { return false; } })(),"
+    " storage: (function () { try { localStorage.setItem('goalie.desktop.check', '1');"
+    " return localStorage.getItem('goalie.desktop.check') === '1'; } catch (e) { return false; } })(),"
     " ready: document.readyState, width: window.innerWidth, height: window.innerHeight})"
 )
 
 
 def log(message):
     if sys.stdout is not None:
-        print("[hexbane] " + message, flush=True)
+        print("[goalie] " + message, flush=True)
 
 
 def here():
@@ -71,10 +71,10 @@ def data_dir():
     """Per-user folder for the window's browser data and its own small settings."""
     home = os.path.expanduser("~")
     if sys.platform == "win32":
-        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "Hexbane")
+        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "Goalie")
     if sys.platform == "darwin":
-        return os.path.join(home, "Library", "Application Support", "Hexbane")
-    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"), "hexbane")
+        return os.path.join(home, "Library", "Application Support", "Goalie")
+    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"), "goalie")
 
 
 def system_prefers_dark():
@@ -147,9 +147,9 @@ def fit_size(size, work_area):
 
 
 def online(url, timeout=6):
-    """True when the Hexbane site answers (the window then loads it; otherwise the offline page)."""
+    """True when the Goalie site answers (the window then loads it; otherwise the offline page)."""
     try:
-        request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "HexbaneDesktop/" + VERSION})
+        request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "GoalieDesktop/" + VERSION})
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status < 500
     except Exception:
@@ -176,7 +176,7 @@ class WindowControl:
         os.makedirs(folder, exist_ok=True)
         with open(self.path, "w", encoding="utf-8") as handle:
             json.dump({"pid": os.getpid(), "port": self.server.getsockname()[1], "token": self.token}, handle)
-        threading.Thread(target=self._serve, name="hexbane-window-control", daemon=True).start()
+        threading.Thread(target=self._serve, name="goalie-window-control", daemon=True).start()
 
     def _serve(self):
         while True:
@@ -218,7 +218,7 @@ class WindowControl:
 
 
 def send_to_window(folder, command, timeout=2.0):
-    """Ask an open Hexbane window to 'show' itself or 'quit'. True if one answered."""
+    """Ask an open Goalie window to 'show' itself or 'quit'. True if one answered."""
     try:
         with open(os.path.join(folder, CONTROL_FILE), encoding="utf-8") as handle:
             info = json.load(handle)
@@ -323,7 +323,7 @@ def write_report(path, **fields):
 
 
 def run_window(url, folder, report_path):
-    """Show Hexbane in a native window until it is closed. Returns False when this system can't."""
+    """Show Goalie in a native window until it is closed. Returns False when this system can't."""
     if sys.platform == "win32":
         runtime = webview2_runtime()
         if not runtime:
@@ -376,7 +376,7 @@ def run_window(url, folder, report_path):
                 page = json.loads(read_page(window, PAGE_SCRIPT) or "{}")
             except Exception as error:
                 page = {"error": str(error)}
-            # Wait until a fully loaded Hexbane page stays put for a moment.
+            # Wait until a fully loaded Goalie page stays put for a moment.
             settled = settled + 1 if page.get("app") and page.get("ready") == "complete" else 0
             if settled >= 3:
                 break
@@ -390,7 +390,7 @@ def run_window(url, folder, report_path):
     def on_loaded():
         if report_path and not state["tested"]:
             state["tested"] = True
-            threading.Thread(target=self_test, name="hexbane-window-test", daemon=True).start()
+            threading.Thread(target=self_test, name="goalie-window-test", daemon=True).start()
 
     window.events.closing += remember_size
     window.events.loaded += on_loaded
@@ -446,12 +446,12 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     folder = data_dir()
     if "--version" in args:
-        print("Hexbane %s" % VERSION)
+        print("Goalie %s" % VERSION)
         return 0
     if "--stop" in args:
         send_to_window(folder, "quit")
         return 0
-    report_path = os.environ.get("HEXBANE_WINDOW_TEST") or None
+    report_path = os.environ.get("GOALIE_WINDOW_TEST") or None
     if not report_path and send_to_window(folder, "show"):
         return 0  # already open: brought to the front
     if run_window(APP_URL, folder, report_path):

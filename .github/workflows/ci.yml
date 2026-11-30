@@ -22,8 +22,8 @@ jobs:
         run: python tests/run_all.py
       - name: Evaluation numbers
         run: python tests/evaluate.py
-      - name: hexbench - no regression against bench/results/hexbane.json
-        run: python bench/run.py --check bench/results/hexbane.json
+      - name: hexbench - no regression against bench/results/goalie.json
+        run: python bench/run.py --check bench/results/goalie.json
       - name: hexbench - keyword baseline through the command adapter
         run: python bench/run.py --name "keyword baseline" --command "python bench/baselines/keyword_grep.py {path}"
 
@@ -38,11 +38,19 @@ jobs:
       - name: Browser scanner equals Python scanner
         run: python ui-tests/parity.py
         env:
-          HEXBANE_BROWSER: chromium
+          GOALIE_BROWSER: chromium
+      - name: Browser chat gate equals Python chat gate
+        run: python ui-tests/chat_gate_ui.py
+        env:
+          GOALIE_BROWSER: chromium
+      - name: App and version history open with no network
+        run: python ui-tests/offline.py
+        env:
+          GOALIE_BROWSER: chromium
       - name: Scan page renders without JavaScript errors
         run: python ui-tests/shots.py /tmp/shots
         env:
-          HEXBANE_BROWSER: chromium
+          GOALIE_BROWSER: chromium
 
   self-scan:
     runs-on: ubuntu-latest

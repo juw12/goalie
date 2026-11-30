@@ -1,4 +1,4 @@
-"""Hexbane scanner: checks AI agent skills, MCP configs, tool manifests and their scripts before you load them.
+"""Goalie scanner: checks AI agent skills, MCP configs, tool manifests and their scripts before you load them.
 
 Standard library only. The browser app (web/scan.js) implements the same logic from the same rules.json,
 and the UI test suite checks that both give identical findings on the whole corpus.
@@ -203,6 +203,10 @@ def find_tools(parsed) -> list:
 
 # ---------------------------------------------------------------- core text scan
 
+# "goalie-ignore" is the current comment; "hexbane-ignore" is the old name and still works.
+IGNORE_MARKER = re.compile(r"(?:goalie|hexbane)-ignore(-next-line)?")
+
+
 class FileScan:
     def __init__(self, path: str, text: str, kind: str):
         self.path = path
@@ -242,10 +246,11 @@ class FileScan:
         for number in (line, line - 1):
             if 0 < number <= len(self.lines):
                 content = self.lines[number - 1]
-                marker = content.find("hexbane-ignore")
-                if marker == -1:
+                found = IGNORE_MARKER.search(content)  # goalie-ignore, or the old hexbane-ignore
+                if not found:
                     continue
-                if number == line - 1 and "hexbane-ignore-next-line" not in content:
+                marker = found.start()
+                if number == line - 1 and not found.group(1):
                     continue
                 rest = content[marker:]
                 ids = re.findall(r"HB\d{3}", rest)
@@ -263,7 +268,7 @@ def severity_for(rule: dict, kind: str) -> str:
 
 def context_severity(rule: dict, kind: str, text: str, start: int) -> str:
     """Lower severity one level when the match sits in a code comment, or in a warning such as
-    'never run curl | sh'. The finding is still reported, so nothing is hidden from the user."""  # hexbane-ignore: HB401 (example text)
+    'never run curl | sh'. The finding is still reported, so nothing is hidden from the user."""  # goalie-ignore: HB401 (example text)
     severity = severity_for(rule, kind)
     line_start = text.rfind("\n", 0, start) + 1
     prefix = text[line_start:start]
@@ -774,12 +779,16 @@ def is_minified_name(name: str) -> bool:
     return name.lower().endswith(MINIFIED_SUFFIXES)
 
 
+IGNORE_FILES = (".goalieignore", ".hexbaneignore")  # the second is the old name, still read
+
+
 def load_ignore(root: Path) -> list[str]:
-    ignore_file = root / ".hexbaneignore"
-    if not ignore_file.is_file():
-        return []
+    lines: list[str] = []
+    for name in IGNORE_FILES:
+        if (root / name).is_file():
+            lines += (root / name).read_text(encoding="utf-8", errors="replace").splitlines()
     patterns = []
-    for line in ignore_file.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in lines:
         line = line.strip()
         if line and not line.startswith("#"):
             patterns.append(line)
@@ -808,7 +817,7 @@ def collect_files(root: Path, skipped: Optional[list] = None) -> list[tuple[str,
                 candidates.append((path, path.relative_to(root).as_posix()))
     files = []
     for path, rel in candidates:
-        if path.name == ".hexbaneignore" or ignored(rel, patterns) or not is_text_candidate(path):
+        if path.name in IGNORE_FILES or ignored(rel, patterns) or not is_text_candidate(path):
             continue
         if is_minified_name(path.name):
             skipped.append({"path": rel, "reason": "minified bundle (not scanned)"})
@@ -860,7 +869,7 @@ def build_report(findings: list[Finding], file_rows: list[dict], skipped: Option
     worst = max((SEVERITY_ORDER[f.severity] for f in findings), default=0)
     worst_name = next(k for k, v in SEVERITY_ORDER.items() if v == worst)
     return {
-        "tool": "hexbane",
+        "tool": "goalie",
         "version": RULES["version"],
         "verdict": verdict_for(worst_name),
         "counts": counts,

@@ -1,4 +1,4 @@
-"""WCAG AA contrast gate for the Hexbane Scan page (stdlib only, no browser) - run by tests/run_all.py.
+"""WCAG AA contrast gate for the Goalie Scan page (stdlib only, no browser) - run by tests/run_all.py.
 
 Prior hone rounds repeatedly scored C5 "contrast unverified": the severity colours and the
 light-theme decoded-text callout looked borderline for WCAG AA but nobody measured them. This

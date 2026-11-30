@@ -1,14 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller recipe for Hexbane on Windows and macOS. Build with  python desktop/build.py
-#   Windows  dist/Hexbane/Hexbane.exe (+ _internal/)  - no console; its window uses Edge WebView2 (pywebview)
-#   macOS    dist/Hexbane.app                      - a normal Dock app; its window uses WKWebView (pywebview)
+# PyInstaller recipe for Goalie on Windows and macOS. Build with  python desktop/build.py
+#   Windows  dist/Goalie/Goalie.exe (+ _internal/)  - no console; its window uses Edge WebView2 (pywebview)
+#   macOS    dist/Goalie.app                      - a normal Dock app; its window uses WKWebView (pywebview)
 import os
 import sys
 
 DESKTOP = os.path.dirname(os.path.abspath(SPEC))  # noqa: F821 (provided by PyInstaller)
-VERSION = os.environ.get("HEXBANE_VERSION", "1.0.0")
-VERSION_FILE = os.environ.get("HEXBANE_VERSION_FILE") or None
-ICON = os.environ.get("HEXBANE_ICON") or None
+VERSION = os.environ.get("GOALIE_VERSION", "1.0.0")
+VERSION_FILE = os.environ.get("GOALIE_VERSION_FILE") or None
+ICON = os.environ.get("GOALIE_ICON") or None
 IS_WIN = sys.platform == "win32"
 
 EXCLUDES = ["tkinter", "unittest", "test", "idlelib", "lib2to3"]
@@ -24,7 +24,7 @@ else:
                                   "webview.platforms.mshtml", "webview.platforms.win32"]
 
 a = Analysis(  # noqa: F821
-    [os.path.join(DESKTOP, "hexbane_app.py")],
+    [os.path.join(DESKTOP, "goalie_app.py")],
     pathex=[DESKTOP],
     datas=[(os.path.join(DESKTOP, "offline.html"), "."), (os.path.join(DESKTOP, "shell.json"), ".")],
     hiddenimports=HIDDEN,
@@ -36,24 +36,24 @@ exe = EXE(  # noqa: F821
     a.scripts,
     [],
     exclude_binaries=True,
-    name="Hexbane",
+    name="Goalie",
     console=False,
     icon=ICON,
     version=VERSION_FILE if IS_WIN else None,
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="Hexbane", upx=False)  # noqa: F821
+coll = COLLECT(exe, a.binaries, a.datas, name="Goalie", upx=False)  # noqa: F821
 
 if sys.platform == "darwin":
     app = BUNDLE(  # noqa: F821
         coll,
-        name="Hexbane.app",
+        name="Goalie.app",
         icon=ICON,
-        bundle_identifier="io.github.juw12.hexbane.desktop",
+        bundle_identifier="io.github.juw12.goalie.desktop",
         version=VERSION,
         info_plist={
-            "CFBundleName": "Hexbane",
-            "CFBundleDisplayName": "Hexbane",
+            "CFBundleName": "Goalie",
+            "CFBundleDisplayName": "Goalie",
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,

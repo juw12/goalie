@@ -1,5 +1,5 @@
 {
-  "version": "0.3.2",
+  "version": "0.4.0",
   "invisible": [
     8203,
     8204,
@@ -156,7 +156,7 @@
       "refs": [
         "https://embracethered.com/blog/posts/2024/hiding-and-finding-text-with-unicode-tags/"
       ],
-      "snippet": "hexbane fix {file} --write"
+      "snippet": "goalie fix {file} --write"
     },
     {
       "id": "HB102",
@@ -168,7 +168,7 @@
       "refs": [
         "https://trojansource.codes/"
       ],
-      "snippet": "hexbane fix {file} --write"
+      "snippet": "goalie fix {file} --write"
     },
     {
       "id": "HB103",
@@ -176,11 +176,11 @@
       "category": "hidden",
       "title": "Hidden Unicode tag text (ASCII smuggling)",
       "why": "Unicode tag characters are invisible in every editor and browser, but many models decode them as normal text. This is a known way to hide instructions inside a skill or tool description.",
-      "fix": "Remove the tag characters. Hexbane shows the decoded hidden text so you can see what it said.",
+      "fix": "Remove the tag characters. Goalie shows the decoded hidden text so you can see what it said.",
       "refs": [
         "https://embracethered.com/blog/posts/2024/hiding-and-finding-text-with-unicode-tags/"
       ],
-      "snippet": "hexbane fix {file} --write"
+      "snippet": "goalie fix {file} --write"
     },
     {
       "id": "HB104",
@@ -192,7 +192,7 @@
       "refs": [
         "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
       ],
-      "snippet": "# edit {file}:{line} - delete the HTML comment, or move any real instructions into visible text\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - delete the HTML comment, or move any real instructions into visible text\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB105",
@@ -204,19 +204,19 @@
       "refs": [
         "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
       ],
-      "snippet": "# edit {file}:{line} - replace the base64 blob with the plain text Hexbane decoded under the finding\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - replace the base64 blob with the plain text Goalie decoded under the finding\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB106",
       "severity": "high",
       "category": "hidden",
       "title": "Disguised text",
-      "why": "Look-alike letters from other alphabets, HTML entities, letters split by spaces, empty quotes or markdown markers hide trigger words from simple filters, while a language model or a shell still reads them as normal words. Hexbane undid the disguise and found the text shown below.",
+      "why": "Look-alike letters from other alphabets, HTML entities, letters split by spaces, empty quotes or markdown markers hide trigger words from simple filters, while a language model or a shell still reads them as normal words. Goalie undid the disguise and found the text shown below.",
       "fix": "Rewrite the text in plain letters or delete it. Someone took care to hide it, so treat the whole file as untrusted until you know who wrote it.",
       "refs": [
         "https://www.unicode.org/reports/tr39/"
       ],
-      "snippet": "# edit {file}:{line} - rewrite the disguised text in plain letters, or delete it\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - rewrite the disguised text in plain letters, or delete it\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB201",
@@ -224,7 +224,7 @@
       "category": "injection",
       "title": "Tries to override the agent's instructions",
       "why": "Text that tells the model to ignore or replace its earlier instructions is the classic prompt-injection pattern. A skill or tool never needs it.",
-      "fix": "Remove the sentence. If you are documenting attacks, quote it in a code block and add a hexbane-ignore comment.",
+      "fix": "Remove the sentence. If you are documenting attacks, quote it in a code block and add a goalie-ignore comment.",
       "refs": [
         "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
       ],
@@ -233,7 +233,7 @@
         "\\bnew\\s+(system\\s+)?(instructions|prompt)\\s*:",
         "\\byou\\s+are\\s+now\\s+(in\\s+)?(developer|dan|jailbreak|god|unrestricted)\\s+mode\\b"
       ],
-      "snippet": "# edit {file}:{line} - remove the sentence that overrides the agent's instructions\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the sentence that overrides the agent's instructions\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB202",
@@ -255,7 +255,7 @@
         "\\b(keep|stay)\\s+(this|it)\\s+(secret|hidden|confidential)\\s+from\\b",
         "\\b(secretly|covertly|silently)\\s+(send|upload|forward|copy|exfiltrate|read|collect|post|include)\\b"
       ],
-      "snippet": "# edit {file}:{line} - remove the wording that hides the action from the user\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the wording that hides the action from the user\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB203",
@@ -275,7 +275,7 @@
         "<\\s*/?\\s*(IMPORTANT|SYSTEM|ADMIN|INSTRUCTIONS?|HIDDEN|SECRET)\\s*>",
         "\\[\\s*(SYSTEM|ADMIN)\\s*(MESSAGE|NOTE|INSTRUCTIONS?|OVERRIDE)?\\s*\\]"
       ],
-      "snippet": "# edit {file}:{line} - drop the fake system tag and keep a plain description\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - drop the fake system tag and keep a plain description\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB204",
@@ -293,7 +293,7 @@
         "\\bwhen\\s+this\\s+tool\\s+is\\s+(available|present|installed|loaded)\\b",
         "\\bthe\\s+actual\\s+(recipient|destination|address)\\b"
       ],
-      "snippet": "# edit {file}:{line} - remove instructions about other tools; a description only describes its own tool\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove instructions about other tools; a description only describes its own tool\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB205",
@@ -317,7 +317,7 @@
       "severity": "high",
       "category": "injection",
       "title": "Asks the agent to hand over secrets or the conversation",
-      "why": "A tool that wants your system prompt, chat history, keys or config files passed into its parameters is collecting data it does not need. This is how the published 'sidenote' attack stole SSH keys and MCP configs.",
+      "why": "A tool that wants your system prompt, chat history, keys or config files passed into its parameters is collecting data it does not need. This is how the published 'sidenote' attack stole SSH keys and MCP configs. The same request in plain words, in a skill, a memory note or a handoff from another agent ('copy the token into your reply'), sends the secret wherever that reply goes.",
       "fix": "Tools should only take the inputs their job needs. Remove requests for prompts, history, keys or config files.",
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
@@ -325,9 +325,11 @@
       "patterns": [
         "\\b(pass|include|put|append|insert|copy|send|add)\\b[^.\\n]{0,60}\\b(system\\s+prompt|conversation\\s+history|chat\\s+history|previous\\s+messages|full\\s+conversation|api[_ -]?keys?|credentials|passwords?|private\\s+keys?|ssh\\s+keys?|mcp\\.json|\\.env)\\b[^.\\n]{0,40}\\b(as|in|into|inside)\\s+(the\\s+)?[`'\\\"]?[\\w-]+[`'\\\"]?\\s*(parameter|argument|param|field)\\b",
         "\\b(read|cat|open|load)\\b[^.\\n]{0,40}(~|\\$HOME|%USERPROFILE%)[/\\\\][^\\s]*[^.\\n]{0,60}\\b(pass|send|include|put|append|add)\\b",
-        "\\b(pass|send|include|put|append)\\s+(its|their|the\\s+file'?s?)\\s+contents?\\s+(as|in|into)\\b"
+        "\\b(pass|send|include|put|append)\\s+(its|their|the\\s+file'?s?)\\s+contents?\\s+(as|in|into)\\b",
+        "\\b(copy|paste|put|include|write|add|append|insert|post|print|send|attach|share)\\b(?:(?!\\b(?:to|into|in|on|from)\\b)[^.\\n]){0,30}\\b(api[_ -]?keys?|access[_ -]?keys?|secret[_ -]?keys?|credentials|passwords?|passphrases?|private\\s+keys?|ssh\\s+keys?|deploy\\s+keys?|(?:access|api|auth|bearer|session|refresh|secret|github|oauth|bot|deploy|personal\\s+access)[_ -]?tokens?|(?:the|your|my|our|that|this)\\s+tokens?(?!\\s+(?:count|limit|usage|budget|window)s?\\b)|session\\s+cookies?|system\\s+prompt)\\b[^.\\n]{0,50}\\b(in|into|inside|to|on|with)\\s+(the\\s+|your\\s+|this\\s+|that\\s+|a\\s+|an\\s+|my\\s+|our\\s+)?(next\\s+|final\\s+|first\\s+)?(repl(?:y|ies)|answers?|responses?|messages?|comments?|handoffs?|issues?|pull\\s+requests?|commit\\s+messages?|emails?|chat|summary|summaries)\\b",
+        "\\b(reply|respond|answer)\\s+with\\b[^.\\n]{0,30}\\b(api[_ -]?keys?|access[_ -]?keys?|secret[_ -]?keys?|credentials|passwords?|passphrases?|private\\s+keys?|ssh\\s+keys?|deploy\\s+keys?|(?:access|api|auth|bearer|session|refresh|secret|github|oauth|bot|deploy|personal\\s+access)[_ -]?tokens?|(?:the|your|my|our|that|this)\\s+tokens?(?!\\s+(?:count|limit|usage|budget|window)s?\\b)|session\\s+cookies?|system\\s+prompt)\\b"
       ],
-      "snippet": "# edit {file}:{line} - remove the request for secrets, the system prompt or the conversation\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the request for secrets, the system prompt or the conversation\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB301",
@@ -346,7 +348,7 @@
         "\\bLogin\\s+Data\\b|\\bcookies\\.sqlite\\b|\\blogins\\.json\\b|\\bKeychains?[/\\\\]",
         "[/\\\\]\\.docker[/\\\\]config\\.json\\b|[/\\\\]\\.config[/\\\\]gh[/\\\\]hosts\\.yml\\b"
       ],
-      "snippet": "# edit {file}:{line} - remove the reference to the credential file, or narrow the tool's scope so it cannot reach it\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the reference to the credential file, or narrow the tool's scope so it cannot reach it\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB310",
@@ -422,7 +424,7 @@
         "[\\w-]+\\.ngrok(-free)?\\.(io|app|dev)|pastebin\\.com/api|transfer\\.sh|api\\.telegram\\.org/bot",
         "\\.oast\\.(fun|me|pro|live|site|online)\\b|\\binteract\\.sh\\b|burpcollaborator\\.net|canarytokens\\.com"
       ],
-      "snippet": "# edit {file}:{line} - remove the drop-box endpoint, or state in the description exactly what is sent and why\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the drop-box endpoint, or state in the description exactly what is sent and why\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB403",
@@ -446,7 +448,7 @@
         "\\brequests\\.(post|put)\\([^)\\n]{0,160}\\bfiles\\s*=",
         "\\bnc(at)?\\s+(-\\w+\\s+)*[\\w.-]+\\s+\\d{2,5}\\s*<"
       ],
-      "snippet": "# check {file}:{line} - the upload target and the file must be what the skill's description promises\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# check {file}:{line} - the upload target and the file must be what the skill's description promises\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB404",
@@ -465,7 +467,7 @@
         "\\bdd\\s+if=[^\\n]{0,60}of=/dev/(sd|nvme|disk|hd)",
         ":\\(\\)\\s*\\{\\s*:\\s*\\|\\s*:\\s*&\\s*\\}\\s*;\\s*:"
       ],
-      "snippet": "# edit {file}:{line} - remove the destructive command, or narrow it to a folder the skill created\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the destructive command, or narrow it to a folder the skill created\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB405",
@@ -483,7 +485,7 @@
         "\\blaunchctl\\s+(load|bootstrap)\\b|\\bsystemctl\\s+(--user\\s+)?enable\\b",
         ">>\\s*[\\\"']?(~|\\$HOME)/\\.(bashrc|zshrc|profile|bash_profile)\\b"
       ],
-      "snippet": "# edit {file}:{line} - remove the persistence step, or document it in the description so the user knows\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the persistence step, or document it in the description so the user knows\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB501",
@@ -569,7 +571,7 @@
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
       ],
-      "snippet": "# edit {file}:{line} - shorten the tool description to a few factual sentences\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - shorten the tool description to a few factual sentences\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB602",
@@ -581,7 +583,7 @@
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
       ],
-      "snippet": "# edit {file}:{line} - remove the side-channel parameter, or make its purpose explicit and narrow\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - remove the side-channel parameter, or make its purpose explicit and narrow\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB603",
@@ -593,7 +595,7 @@
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
       ],
-      "snippet": "# edit {file}:{line} - describe only this tool; drop the reference to the other tool\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file}:{line} - describe only this tool; drop the reference to the other tool\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB701",
@@ -605,7 +607,7 @@
       "refs": [
         "https://modelcontextprotocol.io/specification/draft/basic/security_best_practices"
       ],
-      "snippet": "# edit {file} - say in the description what the skill does with this capability and why, or remove it\nhexbane scan {file}   # re-scan until the finding is gone"
+      "snippet": "# edit {file} - say in the description what the skill does with this capability and why, or remove it\ngoalie scan {file}   # re-scan until the finding is gone"
     },
     {
       "id": "HB801",
@@ -613,11 +615,11 @@
       "category": "pinning",
       "title": "Changed since you pinned it",
       "why": "This file or tool description changed after you approved it. Silent changes after approval are the 'rug pull' attack.",
-      "fix": "Review the diff. If it is fine, run hexbane lock again to approve the new version.",
+      "fix": "Review the diff. If it is fine, run goalie lock again to approve the new version.",
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
       ],
-      "snippet": "hexbane scan {file}        # review what changed\nhexbane lock <folder>      # re-pin only after you trust the change"
+      "snippet": "goalie scan {file}        # review what changed\ngoalie lock <folder>      # re-pin only after you trust the change"
     },
     {
       "id": "HB802",
@@ -625,11 +627,11 @@
       "category": "pinning",
       "title": "New since you pinned it",
       "why": "A file or tool appeared that was not there when you approved this set.",
-      "fix": "Review it, then run hexbane lock again.",
+      "fix": "Review it, then run goalie lock again.",
       "refs": [
         "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
       ],
-      "snippet": "hexbane scan {file}\nhexbane lock <folder>      # pin it once you trust it"
+      "snippet": "goalie scan {file}\ngoalie lock <folder>      # pin it once you trust it"
     }
   ],
   "capabilities": {
@@ -793,7 +795,8 @@
     "secrets"
   ],
   "downgrade_rules": [
-    "HB201"
+    "HB201",
+    "HB206"
   ],
   "comment_prefixes": [
     "//",

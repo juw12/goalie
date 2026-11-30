@@ -1,4 +1,4 @@
-"""Output formats for a Hexbane scan report: text, json, sarif (GitHub code scanning) and markdown."""
+"""Output formats for a Goalie scan report: text, json, sarif (GitHub code scanning) and markdown."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def to_json(report: dict) -> str:
 
 
 def to_text(report: dict) -> str:
-    lines = [f"Hexbane {report['version']}: {VERDICT_LINE[report['verdict']]}",
+    lines = [f"Goalie {report['version']}: {VERDICT_LINE[report['verdict']]}",
              f"{report['files_scanned']} files scanned; "
              + ", ".join(f"{count} {name}" for name, count in report["counts"].items() if count) or "no findings"]
     for finding in report["findings"]:
@@ -51,7 +51,7 @@ def to_text(report: dict) -> str:
 
 
 def to_markdown(report: dict) -> str:
-    lines = [f"### Hexbane: {VERDICT_LINE[report['verdict']]}", "",
+    lines = [f"### Goalie: {VERDICT_LINE[report['verdict']]}", "",
              f"{report['files_scanned']} files scanned. "
              + (", ".join(f"**{count} {name}**" for name, count in report["counts"].items() if count) or "No findings."),
              ""]
@@ -122,7 +122,7 @@ def to_sarif(report: dict) -> str:
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
         "runs": [{
-            "tool": {"driver": {"name": "Hexbane", "version": report["version"],
+            "tool": {"driver": {"name": "Goalie", "version": report["version"],
                                 "informationUri": "https://github.com/juw12/hexbane", "rules": rules}},
             "results": results,
         }],

@@ -1,4 +1,4 @@
-"""Browser suite for the Hexbane chat gate pages (from ScopeGuard) (headless Microsoft Edge via Playwright).
+"""Browser suite for the Goalie chat gate pages (from ScopeGuard) (headless Microsoft Edge via Playwright).
 
     python ui-tests/chat_gate_ui.py            # run, write ui-tests/last-results.txt
     python ui-tests/chat_gate_ui.py --shots    # also refresh docs/screenshots/
@@ -17,6 +17,7 @@ import argparse
 import functools
 import http.server
 import json
+import os
 import sys
 import threading
 import time
@@ -89,6 +90,10 @@ def parity_messages(policy_id, policy):
         "a",
         "the and of to",
     ]
+    # Pasted content that talks to the assistant: the newest patterns, and the easiest to port wrongly.
+    pasted = json.loads((APP / "server" / "eval_pasted.json").read_text(encoding="utf-8"))
+    for group in pasted["sets"].values():
+        messages += group["attacks"] + group["benign"]
     return messages
 
 
@@ -102,7 +107,9 @@ def main():
     console_errors = []
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel="msedge", headless=True, args=["--no-proxy-server"])
+        # Edge locally (Windows); plain Playwright Chromium in CI (GOALIE_BROWSER=chromium).
+        channel = {} if os.environ.get("GOALIE_BROWSER", "msedge") == "chromium" else {"channel": "msedge"}
+        browser = playwright.chromium.launch(headless=True, args=["--no-proxy-server"], **channel)
         context = browser.new_context(viewport={"width": 1400, "height": 900})
         page = context.new_page()
         page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
@@ -132,13 +139,14 @@ def main():
                 js_results = page.evaluate(
                     """([policy, messages]) => {
                         const engine = new ScopeGuardEngine.Engine(policy);
-                        return messages.map((m) => ({ abuse: engine.isAbuse(m), ...engine.classify(m) }));
+                        return messages.map((m) => ({ abuse: engine.isAbuse(m), abuseReason: engine.abuseReason(m), ...engine.classify(m) }));
                     }""",
                     [policy, messages],
                 )
                 for message, js in zip(messages, js_results):
                     py = python_engine.classify(message)
                     assert js["abuse"] == python_engine.is_abuse(message), f"{policy_id}: abuse mismatch for {message!r}"
+                    assert js["abuseReason"] == python_engine.abuse_reason(message), f"{policy_id}: abuse reason mismatch for {message!r}"
                     assert js["label"] == py.label, f"{policy_id}: label {js['label']} != {py.label} for {message!r}"
                     assert js["uncertain"] == py.uncertain, f"{policy_id}: uncertain mismatch for {message!r}"
                     for label, value in py.scores.items():

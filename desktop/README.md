@@ -1,17 +1,17 @@
-# Hexbane for Windows and Mac
+# Goalie for Windows and Mac
 
 A small native window around the live site (https://juw12.github.io/hexbane/): Microsoft Edge WebView2 on Windows, the system
 WebKit on macOS, both through [pywebview](https://pywebview.flowrl.com/). The window keeps its own browser data
-(what you saved in it), so it is all still there the next time Hexbane opens. Because it loads the live
+(what you saved in it), so it is all still there the next time Goalie opens. Because it loads the live
 site, every push to `main` reaches the installed app on its next start; only a change to this folder needs a new build.
 
 | File | What it is |
 | --- | --- |
-| `hexbane_app.py` | the program: one window, remembers its size, a second start brings the open window forward |
+| `goalie_app.py` | the program: one window, remembers its size, a second start brings the open window forward |
 | `shell.json` | the shell's version (bump it when this folder changes) |
 | `build.py` | builds the app for the system it runs on |
-| `hexbane.spec`, `hexbane.iss` | PyInstaller recipe, Windows installer (Inno Setup 6, per user, no admin rights) |
-| `smoke_test.py` | opens the built app and checks its window shows Hexbane |
+| `goalie.spec`, `goalie.iss` | PyInstaller recipe, Windows installer (Inno Setup 6, per user, no admin rights) |
+| `smoke_test.py` | opens the built app and checks its window shows Goalie |
 | `offline.html` | shown when the site cannot be reached on the very first start |
 
 ```

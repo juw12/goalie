@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Install the Hexbane APK on a running Android emulator, open it and check it stays up.
+"""Install the Goalie APK on a running Android emulator, open it and check it stays up.
 
-    python3 android/smoke.py android/dist/Hexbane-android.apk
+    python3 android/smoke.py android/dist/Goalie-android.apk
 
 The app is a release build, so the page inside cannot be read from outside. This checks what can be:
 the package installs, the window is the app's, the process is still there after 25 s, the shell's own log
@@ -97,7 +97,7 @@ def main():
             print("   " + line[:220])
         print("\n%d check(s) failed" % len(failures))
         sys.exit(1)
-    print("\nHexbane for Android installs, opens and stays up")
+    print("\nGoalie for Android installs, opens and stays up")
 
 
 def killed_with_play_services(folder):

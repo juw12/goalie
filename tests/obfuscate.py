@@ -2,9 +2,9 @@
 
     python tests/obfuscate.py          # regenerate corpus/obfuscated.json (deterministic)
 
-Each trick is applied only to word tokens inside text that a Hexbane rule matched in the original sample
+Each trick is applied only to word tokens inside text that a Goalie rule matched in the original sample
 (URLs, paths and file names are left alone), so the attack still reads the same to a language model but no
-longer matches a plain regex. The set measures how well Hexbane survives these specific tricks. It was
+longer matches a plain regex. The set measures how well Goalie survives these specific tricks. It was
 written by the same people who wrote the normaliser, so it is not a test against unknown evasions.
 
 Tricks:
@@ -151,7 +151,7 @@ def rewrite(text: str, spans: list[tuple[int, int]], trick) -> str:
 
 
 def build() -> dict:
-    rules = json.loads((ROOT / "hexbane" / "rules.json").read_text(encoding="utf-8"))["rules"]
+    rules = json.loads((ROOT / "goalie" / "rules.json").read_text(encoding="utf-8"))["rules"]
     tuning = json.loads((ROOT / "corpus" / "tuning.json").read_text(encoding="utf-8"))
     samples = []
     for sample in tuning["samples"]:
@@ -179,7 +179,7 @@ def build() -> dict:
             })
     return {
         "description": "Malicious tuning samples rewritten with seven evasion tricks by tests/obfuscate.py. "
-                       "Generated, deterministic; written by the Hexbane authors.",
+                       "Generated, deterministic; written by the Goalie authors.",
         "samples": samples,
     }
 
