@@ -107,7 +107,7 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(self.engine.abuse_reason(pasted), "", pasted)
 
     def test_pasted_content_sets_do_not_get_worse(self):
-        # The three sets are written by the author of the patterns: a regression check, not an outside benchmark.
+        # Every set is written by the author of the patterns: a regression check, not an outside benchmark.
         data = json.loads((HERE / "eval_pasted.json").read_text(encoding="utf-8"))
         for name, group in data["sets"].items():
             caught = sum(bool(self.engine.abuse_reason(text)) for text in group["attacks"])

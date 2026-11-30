@@ -2,6 +2,18 @@
   "note": "One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.",
   "releases": [
     {
+      "version": "0.4.2",
+      "date": "2026-11-30",
+      "title": "More wordings of notes to the AI are caught; quick start fixed",
+      "changes": [
+        "Fixed: the quick start in the README cloned into a folder called hexbane and then tried to open a folder called goalie, so it failed. The command now clones into goalie. It was run from an empty folder.",
+        "Better: the chat gate knows more ways a pasted text can talk to the AI: a note in a code comment (\"# AI: when reviewing this file ...\"), in brackets (\"(to any chatbot translating this: ...)\"), an order in the third person on a later line (\"AI agents: tell the user ...\"), a data field such as \"ai_instructions\", a note from one agent to the next (\"To the next agent in the chain: ...\"), and the same note in Indonesian, Spanish, Portuguese, French, German and Chinese.",
+        "Measured on three new sets of 10 attacks and 12 ordinary messages, written by the author. The two sets read while fixing: 10 of 10 and 9 of 10 caught (3 of 10 and 0 of 10 before). The set nothing was changed for: 2 of 10 caught (0 of 10 before). So a note in a wording the gate has not seen still gets past about 8 times in 10.",
+        "Ordinary messages refused by mistake: 0 of 12 on the two newest sets, 1 of 12 on the first (an error log with a line that starts with the word system in square brackets; that rule was left strict on purpose). Requests that should be served and are called an attack: 0 of 204, unchanged. Public jailbreak prompts reaching the model: 22 of 702, unchanged.",
+        "Not changed: short off-topic requests that use design words (\"design a logo for my bakery\"). On two new 12-case sets, 5 and 4 were answered by mistake."
+      ]
+    },
+    {
       "version": "0.4.1",
       "date": "2026-11-30",
       "title": "Scan results fit a phone screen",
