@@ -754,3 +754,99 @@ a.gate:hover { border-color: var(--accent); }
     text-overflow: ellipsis;
   }
 }
+
+/* ---------- version history ---------- */
+
+.footer button {
+  margin-left: 8px;
+}
+
+.versions-dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(80vh, 720px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.versions-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.versions-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.versions-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.versions-list {
+  padding: 8px 18px 18px;
+  font-size: 14px;
+}
+
+.version {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+.version-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  cursor: pointer;
+}
+
+.version-number {
+  font-weight: 700;
+}
+
+.version-date,
+.version-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.version-title {
+  flex: 1 1 200px;
+}
+
+.version-now {
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.version-changes {
+  margin: 8px 0 6px;
+  padding-left: 20px;
+}
+
+.version-changes li {
+  margin: 4px 0;
+}
+
+.version-pr,
+.version-note {
+  font-size: 12px;
+}
+
+.version-note {
+  color: var(--muted);
+  margin: 12px 0 0;
+}

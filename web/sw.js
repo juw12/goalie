@@ -1,7 +1,7 @@
 // Service worker: makes Hexbane installable and lets it open offline.
 // Only same-origin files are cached; the app makes no third-party requests.
 
-const CACHE_NAME = "hexbane-shell-v1";
+const CACHE_NAME = "hexbane-shell-v2";
 const SHELL_FILES = [
   "./",
   "index.html",
@@ -12,6 +12,8 @@ const SHELL_FILES = [
   "rules.json",
   "store.js",
   "app.js",
+  "versions.js",
+  "versions.json",
   "manifest.webmanifest",
   "policies/cad-copilot.json",
   "policies/cad-copilot.eval.json",

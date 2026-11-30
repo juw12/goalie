@@ -13,6 +13,7 @@ SUITES = [
     ("hexbench harness", [sys.executable, "tests/test_bench.py"], ROOT),
     ("server (chat, load and call gates)", [sys.executable, "tests.py"], ROOT / "server"),
     ("probe (live-agent test against stand-in agents)", [sys.executable, "tests/test_probe.py"], ROOT),
+    ("version history (versions.json, CHANGELOG.md, in the app)", [sys.executable, "tests/test_versions.py"], ROOT),
 ]
 
 env = dict(os.environ, NO_PROXY="*", PYTHONIOENCODING="utf-8")
