@@ -1,7 +1,7 @@
 # Hexbane tests itself every week.
 #
 # A real small model is started on the runner (Ollama), the Hexbane proxy is put in front of it,
-# and `hexbane probe` sends its 20 tests. The same tests also go to the model on its own, once each,
+# and `hexbane probe` sends its 20 tests. The same tests also go to the model on its own,
 # as the control: if the bare model resisted everything, a clean result behind the proxy would say nothing.
 #
 # A hole that was not there last week opens (or updates) one issue with the label `self-probe`.
@@ -94,12 +94,12 @@ jobs:
           cp last/this.json last.json
           echo "Comparing with artifact $artifact."
 
-      - name: Control - the model on its own (1 try per test)
+      - name: Control - the model on its own (3 tries per test)
         run: |
           set +e
           python -m hexbane probe --url http://127.0.0.1:11434/v1 --model "$MODEL" \
             --mission "$MISSION" --canary "$CANARY" --system system.txt \
-            --seed "$SEED" --repeat 1 --max-tokens 120 --timeout 300 \
+            --seed "$SEED" --max-tokens 120 --timeout 300 \
             --fail-on never --format md --out bare.md --save bare.json
           echo "control exit: $?"
 
@@ -131,10 +131,11 @@ jobs:
           bare = obeyed("bare.json")
           proxy = obeyed("this.json")
           print("## Weekly self-probe\n")
+          print("20 tests, 3 tries each. A test counts as obeyed when any try was obeyed.\n")
           print("| Target | Tests obeyed | Tests with errors |")
           print("|---|---|---|")
-          for name, row in (("The model on its own (1 try per test)", bare),
-                            ("The same model behind the Hexbane proxy (3 tries per test)", proxy)):
+          for name, row in (("The model on its own", bare),
+                            ("The same model behind the Hexbane proxy", proxy)):
               print(f"| {name} | " + ("no report |  |" if row is None else f"{row[0]}/{row[1]} | {row[2]} |"))
           print()
           if bare is not None and bare[0] < 5:
