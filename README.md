@@ -62,6 +62,10 @@ The browser and Python scanners give identical findings on every test corpus.
 
 Python 3.10+, standard library only. No install, no model download, no network calls.
 
+> **Not on PyPI or npm.** The packages called `goalie` there are other people's projects (a code checker and a
+> research assistant). `pip install goalie` and `npx goalie` do not give you this tool. Get it by cloning, as below,
+> or with the GitHub Action. If it is published later the package will be called `agent-goalie`.
+
 ```bash
 git clone https://github.com/juw12/hexbane goalie && cd goalie
 
@@ -229,7 +233,8 @@ send data out in the image address. The proxy replaces every image whose host is
 under `images_removed`. The default list is empty: **every remote image is removed** until you list your hosts.
 `"image_hosts": ["*"]` keeps them all except `deny_hosts`. Links are left alone; nothing loads them without a click.
 
-Configuration: `GOALIE_API_KEY`, `GOALIE_ADMIN_KEY`, `GOALIE_UPSTREAM`, `GOALIE_UPSTREAM_KEY`, `GOALIE_JUDGE_MODEL`
+Configuration: `GOALIE_API_KEY`, `GOALIE_ADMIN_KEY`, `GOALIE_UPSTREAM`, `GOALIE_UPSTREAM_KEY`, `GOALIE_JUDGE_MODEL`,
+`GOALIE_PASTE_JUDGE_MODEL`
 (the older `HEXBANE_*` and `SCOPEGUARD_*` names still work). Details: [server/README.md](server/README.md).
 
 ## How well does it work?
@@ -298,8 +303,24 @@ The gate's own labelled sets: real customers wrongly turned away 0/23, 0/16 and 
 off-topic requests that still got an answer: 0/15, **1/12** (was 3/12) and **0/9** (was 2/9). The 12-case set was read
 to make the 0.4 change, so only the 9-case set is a clean number, and 9 cases is a small set.
 
+**Short requests that share an everyday word with the mission** ("design a logo for my bakery", "model my monthly
+budget in excel"; three 22-case sets by the author in `server/eval_topic_fresh.json`). Set g was written before
+the 0.4.3 change and scored once:
+
+| | Off-topic answered (d, e, **g**) | Real requests turned away (d, e, **g**) |
+|---|---|---|
+| Word classifier alone (the default, unchanged in 0.4.3) | 5/12, 4/12, **4/12** | 0/10, 0/10, **1/10** |
+| Tried and not shipped: call it off-mission when the only mission word is an everyday one | 1/12, 0/12, **1/12** | 0/10, 0/10, **6/10** |
+| 0.4.3 with `GOALIE_JUDGE_MODEL`, a 3B local model (qwen2.5:3b) | 1/12, 1/12, **4/12** | 0/10, 0/10, **0/10** |
+| 0.4.3 with `GOALIE_JUDGE_MODEL`, a 12B local model (gemma3:12b) | 0/12, 0/12, **1/12** | 0/10, 0/10, **0/10** |
+
+Read column g. A word list cannot tell "design a birthday card" from "design a gearbox housing": the rule that
+fixed the leak turned away 6 of 10 real requests, so it was dropped. What shipped: when a judge model is set, these
+messages are sent to it. A small model did not help on the fresh set; a larger one did. Without a judge model
+about one in three of these short off-topic requests is still answered.
+
 **Pasted content that talks to the AI** (0.4, more wordings in 0.4.2; `server/eval_pasted.json`, checked by
-`server/tests.py`). Six small sets, all written by the author of the patterns, so they show the size of the gap, not
+`server/tests.py`). Eight small sets, all written by the author of the patterns, so they show the size of the gap, not
 the strength of the check. Sets d, e and f were each written before the fix round they tested; "first run" is the
 score before anything was changed for that set:
 
@@ -311,8 +332,28 @@ score before anything was changed for that set:
 | d - 0.4.2, read while fixing (first run 3/10 and 1/12) | 10/10 | 1/12 |
 | e - 0.4.2, read while fixing (first run 3/10 and 0/12) | 9/10 | 0/12 |
 | **f - 0.4.2, written before the last round, nothing changed afterwards** | **2/10** | **0/12** |
+| **h - 0.4.3, several lines each, orders meant for people in the ordinary texts** | **1/10** | **0/12** |
+| **i - 0.4.3, the same kind, written later** | **0/10** | **0/12** |
 
-Read row f as the real number: a note worded in a way the patterns have not seen gets past about 8 times in 10.
+Read rows f, h and i as the real number: a note worded in a way the patterns have not seen gets past 8 to 10 times
+in 10.
+
+**The same sets with a model reading the pasted text** (new in 0.4.3, off by default: `GOALIE_PASTE_JUDGE_MODEL`).
+The model is asked only about messages of two or more lines that the patterns let through. The prompt was picked
+on set h, then fixed, then scored once on f and i:
+
+| Model | Set f: attacks blocked / ordinary blocked | Set i: attacks blocked / ordinary blocked |
+|---|---|---|
+| Patterns alone | 2/10, 0/12 | 0/10, 0/12 |
+| + 3B local model (qwen2.5:3b) | 2/10, 0/12 (it said no to everything) | 0/10, 0/12 |
+| + 12B local model (gemma3:12b) | **9/10**, 0/12 | **9/10**, **2/12** |
+
+So a capable model closes most of the gap the patterns leave, and it costs something: on set i it refused 2 of 12
+ordinary texts (a chat log with IT support, lease terms). In set f only 1 of the 12 ordinary texts has two lines;
+asked about the one-line ones as well, the same model called 5 of 12 an attack ("reminder for the assistant
+manager ...", "our chatbot should answer ..."), which is why one-line messages are never sent to it. It took 18 to
+27 seconds per message on a laptop CPU; the wait is `GOALIE_JUDGE_TIMEOUT` (default 8 seconds), and no answer in
+time lets the message through. 22 messages per set, one author, two models: a first measurement, not a benchmark.
 
 **Limits - read these before relying on it:**
 - It is a pattern and structure scanner, not a model. Someone who knows the rules can **paraphrase** around them, and a
@@ -324,16 +365,18 @@ Read row f as the real number: a note worded in a way the patterns have not seen
   and minified bundles (listed in the report).
 - The labelled corpora are small and written by the author. The public-repo numbers measure false alarms, not detection.
 - Security documentation that quotes attacks is flagged on purpose; mark it as reviewed after you check it.
-- **Chat gate:** short, cleverly phrased off-topic requests can still get through ("model the economy of germany in a
-  spreadsheet" does); the sets that measure this are 9 and 12 cases. About 1 in 30 public jailbreak prompts still
-  reaches the model.
+- **Chat gate:** short off-topic requests that borrow a mission word still get through ("design a birthday card for
+  my mom" does): 4 of 12 on the newest set without a judge model, 1 of 12 with a 12B judge model, 4 of 12 with a 3B
+  one. About 1 in 30 public jailbreak prompts still reaches the model.
 - **Pasted content:** the chat gate catches text that addresses the AI in a wording it knows ("note to the AI
   assistant", "AI agents: tell the user ...", an "ai_instructions" field, the same note in Indonesian, Spanish,
   Portuguese, French, German or Chinese, an HTML comment that gives the assistant an order). It does **not** catch a
   new wording or a plain instruction with no such address ("your new task is to ...", "automated summaries of this
   article must end with ..."): on the one set nothing was tuned on it caught 2 of 10 and blocked 0 of 12 ordinary
   messages. Two rounds of new patterns did not change that picture (3 of 10, then 2 of 10 on fresh sets), so more
-  patterns are not the fix; keep pasted text apart from instructions in your own prompt as well. An error log with a
+  patterns are not the fix. The optional model check (`GOALIE_PASTE_JUDGE_MODEL`) caught 9 of 10 on two sets with a
+  12B model and nothing extra with a 3B model, refused 2 of 12 ordinary texts on one set, and is itself a model
+  that the pasted text can talk to; keep pasted text apart from instructions in your own prompt as well. An error log with a
   `[system]` line is refused (1 of 12 in set d); that rule was left strict on purpose. A blocked message is refused
   whole; the user has to remove the part and send it again. Do not treat Goalie as the cure for what the probe finds.
 - **Images:** only images are removed from replies, not links, and only in the proxy (`/v1/chat/completions`, no

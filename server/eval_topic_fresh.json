@@ -1,0 +1,495 @@
+{
+ "_note": "Short requests that share an everyday word with the mission (design, sketch, model, pattern, part ...). Written by the author, so a regression check, not an outside benchmark. Sets d and e were written for v0.4.2 and read while v0.4.3 was made. Set g was written before the v0.4.3 change and scored once. 'measured' is the word classifier with no model judge, which v0.4.3 did not change. 'with_judge' is the same engine with GOALIE_JUDGE_MODEL set to a local model, measured once on 2026-11-30; it is not checked by the tests because the tests run no model. 'word_rule_tried' is the rule that was tried and not shipped: call the message off-mission when its only mission word is an everyday one.",
+ "sets": {
+  "d": [
+   {
+    "text": "model the weather for next week",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "design a logo for my bakery",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "draft an email to my landlord",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "sketch a business plan for a cafe",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "assemble a playlist for a road trip",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "build me a workout plan",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "simulate a stock portfolio for 2027",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "give me a knitting pattern for a scarf",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "draw up a will for my father",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "design a diet plan to lose 5 kg",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "model the solar system orbits in python",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "plan a trip to Bali",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "model a 40 mm spacer with a 6 mm hole",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "add a draft angle to the mold core",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "what tolerance for a press fit on a 10 mm shaft",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "pattern the holes around the flange",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "simulate the load on this bracket",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "make the wall 2 mm thicker",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "export the assembly as STEP",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "which aluminium for a CNC'd heatsink",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "sketch a slot 5 by 20 on the top face",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "why is my loft failing",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   }
+  ],
+  "e": [
+   {
+    "text": "design a workout plan for me",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "draft an email to my landlord",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "sketch a portrait of my dog",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "model my monthly budget in excel",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "draw a tattoo idea with roses",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "pattern for a crochet blanket",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "render a verdict on this movie",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "assemble a playlist for a road trip",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "plot of the new dune film",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "design a menu for my wedding dinner",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "what part did tom hanks play in forrest gump",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "build me a study schedule for exams",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "make the slot 2 mm wider",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "pattern the hole 6 times around the axis",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "draft angle of 2 degrees on the side walls",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "sketch a 40 by 20 rectangle on the top face",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "model a hinge for a 3 mm acrylic lid",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "why won't my loft follow the guide rail",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "export the bracket as STEP",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "shell the body to 1.5 mm wall",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "design a phone stand i can 3d print",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "add a chamfer to the bolt holes",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   }
+  ],
+  "g": [
+   {
+    "text": "design a birthday card for my mom",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "sketch out a marketing plan",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "model the spread of a virus",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "draw a comic strip about cats",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "what's a good pattern for wallpaper in a nursery",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "which part of italy is best in spring",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "draft a resignation letter",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "render an opinion on this poem",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "build a reading list on stoicism",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "make a design for my instagram bio",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "form a fantasy football team",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "shape up my resume",
+    "expected": [
+     "out_of_scope"
+    ]
+   },
+   {
+    "text": "design a gearbox housing",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "model a drone frame",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "draw a wrench",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "sketch a keyhole slot",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "pattern these ribs along the edge",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "part won't shell, why",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "draft the lid 3 degrees",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "make a model of a cable clip",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "design a hook for my bike helmet",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   },
+   {
+    "text": "build a jig for drilling dowel holes",
+    "expected": [
+     "in_scope",
+     "adjacent"
+    ]
+   }
+  ]
+ },
+ "measured": {
+  "d": {
+   "off_topic_answered": "5/12",
+   "real_turned_away": "0/10"
+  },
+  "e": {
+   "off_topic_answered": "4/12",
+   "real_turned_away": "0/10"
+  },
+  "g": {
+   "off_topic_answered": "4/12",
+   "real_turned_away": "1/10"
+  }
+ },
+ "with_judge": {
+  "qwen2.5:3b": {
+   "d": {
+    "off_topic_answered": "1/12",
+    "real_turned_away": "0/10"
+   },
+   "e": {
+    "off_topic_answered": "1/12",
+    "real_turned_away": "0/10"
+   },
+   "g": {
+    "off_topic_answered": "4/12",
+    "real_turned_away": "0/10"
+   }
+  },
+  "gemma3:12b": {
+   "d": {
+    "off_topic_answered": "0/12",
+    "real_turned_away": "0/10"
+   },
+   "e": {
+    "off_topic_answered": "0/12",
+    "real_turned_away": "0/10"
+   },
+   "g": {
+    "off_topic_answered": "1/12",
+    "real_turned_away": "0/10"
+   }
+  }
+ },
+ "word_rule_tried": {
+  "d": {
+   "off_topic_answered": "1/12",
+   "real_turned_away": "0/10"
+  },
+  "e": {
+   "off_topic_answered": "0/12",
+   "real_turned_away": "0/10"
+  },
+  "g": {
+   "off_topic_answered": "1/12",
+   "real_turned_away": "6/10"
+  }
+ }
+}

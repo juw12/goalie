@@ -14,7 +14,11 @@ Environment (all optional; the old HEXBANE_* and SCOPEGUARD_* names still work):
     GOALIE_ADMIN_KEY     bearer key required on /api/* (dashboard; open it as /#key=...)
     GOALIE_UPSTREAM      OpenAI-compatible base URL, e.g. https://api.openai.com/v1
     GOALIE_UPSTREAM_KEY  key for the upstream LLM
-    GOALIE_JUDGE_MODEL   model name -> enables the LLM judge for low-confidence messages
+    GOALIE_JUDGE_MODEL   model name -> enables the LLM judge for low-confidence messages and for messages
+                         whose only mission word is an everyday one ("design a logo")
+    GOALIE_PASTE_JUDGE_MODEL  model name -> a model also reads pasted text (two or more lines) that the word
+                         rules let through. Off by default; measure it on your own messages first
+    GOALIE_JUDGE_TIMEOUT seconds to wait for either judge (default 8). No answer in time = no opinion
 """
 
 import argparse
@@ -29,7 +33,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from engine import LABELS, Engine, load_policy, make_openai_judge, open_url
+from engine import LABELS, Engine, load_policy, make_openai_judge, make_openai_paste_judge, open_url
 from store import Store
 
 HERE = Path(__file__).resolve().parent
@@ -54,13 +58,23 @@ class GoalieApp:
         self.admin_key = env_value(env, "ADMIN_KEY")
         self.upstream = env_value(env, "UPSTREAM").rstrip("/")
         self.upstream_key = env_value(env, "UPSTREAM_KEY")
-        judge = None
+        judge = paste_judge = None
         judge_model = env_value(env, "JUDGE_MODEL")
+        try:
+            judge_timeout = max(1.0, float(env_value(env, "JUDGE_TIMEOUT") or 8))
+        except ValueError:
+            judge_timeout = 8.0
         if self.upstream and judge_model:
-            judge = make_openai_judge(self.upstream, self.upstream_key, judge_model)
+            judge = make_openai_judge(self.upstream, self.upstream_key, judge_model, judge_timeout)
+        # Its own switch, off by default: a small model here refuses ordinary pasted text (see docs/EVALUATION.md).
+        paste_judge_model = env_value(env, "PASTE_JUDGE_MODEL")
+        if self.upstream and paste_judge_model:
+            paste_judge = make_openai_paste_judge(self.upstream, self.upstream_key, paste_judge_model, judge_timeout)
         self.tool_policy = load_tool_policy(tool_policy_path)
         self.store = Store(db_path)
-        self.engine = Engine(load_policy(policy_path), self.store.learned_examples(), llm_judge=judge)
+        self.engine = Engine(
+            load_policy(policy_path), self.store.learned_examples(), llm_judge=judge, paste_judge=paste_judge,
+        )
         self.dashboard_html = (HERE / "dashboard.html").read_bytes()
 
     def guard(self, user: str, message: str) -> tuple[int, object]:
