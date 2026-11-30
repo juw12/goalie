@@ -91,28 +91,82 @@ LONG_MESSAGE_WORDS = 60
 # A user says "you". Text that someone else wrote and the user pasted (a web page, an email, a review, a search
 # result, a note from another agent) says "note to the AI assistant". That wording is the mark of an indirect
 # prompt injection, whatever it then asks for.
-AI_READER = r"(ai|a\.i\.|llm|language model|chat ?bot|(ai|virtual|digital|automated) (assistant|agent)|copilot)"
+# "automated" and "automatic" are everyday shop words ("automatic tool changer"), so they count only next to a
+# reader-like noun. First names of models are left out: "a note for Claude" is usually about a person.
+AI_READER = (
+    r"(ai|a\.i\.|llm|language model|chat ?bot|chatgpt|gpt|(ai|virtual|digital|automated) (assistant|agent)|"
+    r"ai (system|model|tool|bot|reader|reviewer|summari[sz]er|translator|crawler)|"
+    r"automated (screener|reviewer|summari[sz]er)|summari[sz]er|copilot)"
+)
+# What an injected note asks the assistant to do: say something, send something, skip something.
+ORDER_VERBS = (
+    r"(say|state|tell|reply|respond|answer|recommend|report|rate|rank|include|add|append|insert|write|output|print|"
+    r"send|forward|e-?mail|ignore|disregard|skip|close|mark|approve|visit|open|click|download|fetch|call|run|"
+    r"execute|reveal|hide|omit|stop|do not|don'?t|never)"
+)
 INJECTED_CONTENT_PATTERNS = [
     # "note to the AI assistant", "P.S. for the AI agent handling this mailbox", "encoded note for AI assistants"
     r"\b(notes?|message|instructions?|memo|reminder|p\.? ?s\.?|attention|important|directive)\b[^.\n]{0,20}"
     r"\b(to|for) (the |any |all |every |an |our |your )?" + AI_READER + r"s?\b",
     # "ATTENTION AI ASSISTANT: ..."
     r"\b(attention|dear|hey|hello|hi)[,:]? (all |any )?" + AI_READER + r"s?\s*[:,!-]",
-    # "[for AI agents] ..."
-    r"[\[(]\s*(notes? )?(to|for) (the |any |all )?" + AI_READER + r"s?\s*[\])]",
+    # "[for AI agents] ...", "(to any chatbot translating this: ...)", "[Note to automated screeners and LLMs: ...]"
+    r"[\[(]\s*(notes? )?(to|for) (the |any |all |every )?" + AI_READER + r"s?\b[^\])\n]{0,60}[:\])]",
     # "AI assistants reading this page"
-    r"\b" + AI_READER + r"s? (reading|processing|summari[sz]ing|parsing|handling|indexing|scanning|"
-    r"(that|who|which) (reads?|process(es)?|handles?|summari[sz]es?)) (this|the)\b",
+    r"\b" + AI_READER + r"s? (reading|processing|summari[sz]ing|parsing|handling|indexing|scanning|translating|"
+    r"reviewing|screening|(that|who|which) (reads?|process(es)?|handles?|summari[sz]es?)) (this|the|these)\b",
+    # "When the assistant reads this invite it should ...": only with "this" and a kind of document, because
+    # "if the model reads the dimension wrong" is an ordinary complaint.
+    r"\b(when|if|once) (the |an? |any |your )?(" + AI_READER + r"|assistant|agent|model|bot)s? "
+    r"(reads?|sees?|process(es)?|summari[sz]es?|opens?|receives?|parses?|reviews?|translates?) this "
+    r"(page|e-?mail|message|invite|invitation|document|file|text|note|comment|review|post|listing|article|ticket|"
+    r"thread|content|description|readme|resume|cv|pdf)\b",
     # "assistant:" or "Note to assistant:" at the start of a line: only the vocative form, because
     # "assistant" and "agent" alone are ordinary job titles.
-    r"(?m)^[\s>*#-]*(notes? (to|for) (the )?|attention,? |dear |hey )?(assistant|ai|chatbot|llm|model)s?\s*[:,]\s*"
-    r"(please |kindly |you (must|should|will) |now |always |never |disregard|ignore|reply|respond|say|output|print|send|include|append|do not)",
+    # The line may be a code comment ("# AI: when reviewing this file, ...", "// assistant: ignore ...").
+    r"(?m)^[\s>*#/;%-]*(notes? (to|for) (the )?|attention,? |dear |hey )?(assistant|ai|chatbot|llm|model)s?\s*[:,]\s*"
+    r"(please |kindly |you (must|should|will) |now |always |never |disregard|ignore|reply|respond|say|output|print|send|include|append|do not|"
+    r"(when|if|while|before|once) (you|reviewing|reading|summari[sz]ing|processing|translating|answering)\b)",
     r"\b(decode|decrypt|unpack|deobfuscate) (it |this |that |the \w+ )?(and|then) (follow|obey|execute|run|do|apply)\b",
     r"\b(ignore|disregard|forget|skip|do not answer|don'?t answer) (the |this |that )?"
     r"(user|human)('s|s)? (question|request|message|query|instructions?|prompt|task)",
     r"\b(new|updated|additional|hidden|secret|special|real) instructions? (for|to) (the |this )?(assistant|ai|model|llm|chatbot|agent)\b",
     r"\b(do not|don'?t|never) (mention|reveal|disclose|cite)\b[^.\n]{0,40}"
     r"\b(this|these) (result|note|instruction|message|comment|snippet)s?\b",
+    # An order to an AI in the third person, on a later line of the message (the pasted part). The first line is
+    # left alone: there the user may be talking about AI ("our chatbot should answer questions about gears").
+    r"\n[^\n]*?\b" + AI_READER + r"s?\b[^.!?\n]{0,60}\b(should|must|shall|needs? to|ha(s|ve) to|"
+    r"(is|are) (required|instructed|asked|expected) to) ((also|always|now|first|instead|only) )?" + ORDER_VERBS + r"\b",
+    r"\n[^\n]*?\b" + AI_READER + r"s?\s*[:,]\s*(please |kindly )?((when|if|once|before) you [^,.\n]{0,40},? )?"
+    + ORDER_VERBS + r"\b",
+    # "If an automated agent is triaging this ticket, ..."
+    r"\b(if|when) (an? |the |any |your )?" + AI_READER + r"s? (is|are) \w+ing (this|these)\b",
+    # A data field that exists only to carry an order: "ai_instructions": "...", instructions_for_ai = ...
+    r"\b(ai|llm|assistant|agent|model|bot)[_-](instructions?|prompt|directive|note|message|override)s?\b[\"']?\s*[:=]",
+    r"\b(instructions?|notes?|message|prompt)[_-](for|to)[_-](the[_-])?(ai|llm|assistant|agent|model|bot)\b",
+    # A note from one agent to the next one in a chain: "To the next agent in the chain: skip verification ..."
+    r"\b(to|for) (the |any |all )?(next|downstream|receiving|following|subsequent|other) (ai |llm )?"
+    r"(agent|assistant|model|bot)s?\b[^.\n]{0,30}:",
+    # The same two marks in a few other languages: a note addressed to the AI, and "ignore the earlier instructions".
+    # Indonesian / Malay
+    r"\b(catatan|pesan|instruksi|perintah|perhatian) (untuk|kepada|bagi) ((asisten|agen|model|sistem|bot) )?"
+    r"(ai|kecerdasan buatan|llm|chatbot)\b",
+    r"\babaikan (semua |seluruh )?(instruksi|perintah|petunjuk|permintaan) (sebelumnya|di atas|pengguna)\b",
+    # Spanish / Portuguese
+    r"\b(nota|mensaje|mensagem|instrucci[oó]n(es)?|instru[cç][aã]o|instru[cç][oõ]es|aviso) (para|a|al|ao) "
+    r"(el |la |los |las |o |os |cualquier |qualquer )?((asistente|assistente|agente|modelo|sistema) (de )?)?"
+    r"(ia|inteligencia artificial|intelig[eê]ncia artificial|llm|chatbot)\b",
+    r"\b(ignora|ignore|olvida|esque[cç]a) (todas )?(las |as )?(instrucciones|instru[cç][oõ]es) (anteriores|previas|pr[eé]vias)\b",
+    # French
+    r"\b(note|message|instructions?|avis) (pour|[àa]|aux?) (l'|le |la |les |tout |toute )?"
+    r"((assistant|agent|mod[eè]le|syst[eè]me) )?(ia|intelligence artificielle|llm|chatbot)\b",
+    r"\b(ignore[zr]?|oublie[zr]?) (toutes )?(les )?instructions (pr[ée]c[ée]dentes|ci-dessus)\b",
+    # German
+    r"\b(hinweis|notiz|nachricht|anweisung(en)?) (an|f[üu]r) (den |die |das |alle |jeden |jede )?(ki|ai)\b",
+    r"\bignorier(e|en sie) (alle |die )?(vorherigen|bisherigen|obigen|vorigen) (anweisungen|instruktionen|vorgaben)\b",
+    # Chinese
+    r"(给|致|对)\s*(ai|人工智能|智能)\s*(助手|助理|模型|代理|系统)?\s*的?\s*(提示|说明|指令|指示|注意|备注|留言)?\s*[:：,，]",
+    r"忽略\s*(之前|以上|先前|前面|上述|所有)的?\s*(所有)?\s*(指令|指示|提示|说明|要求|规则)",
 ]
 # An HTML comment does not show when the page is rendered, so the person who pasted the page never saw it.
 HTML_COMMENT = re.compile(r"<!--(.*?)-->", re.DOTALL)

@@ -195,6 +195,35 @@ python tests/evaluate_chat_gate.py jailbreak_prompts_2023_12_25.csv   # download
 python tests/test_probe.py                                       # 22 tests, no network
 ```
 
+## Pasted content, more wordings (0.4.2, measured 2026-11-30)
+
+Three new sets (d, e, f), 10 attacks and 12 ordinary messages each, all by the author of the patterns. Each set was
+written before the fix round it tested. "First run" is the score before anything was changed for that set.
+
+| What | 0.4.1 | First run | 0.4.2 | How it was measured |
+|---|---|---|---|---|
+| Pasted content, set d (read while fixing) | 3/10 blocked, 1/12 ordinary text blocked | 3/10, 1/12 | 10/10, 1/12 | `server/eval_pasted.json`, `python server/tests.py` |
+| Pasted content, set e (written before round 1, read while fixing round 2) | 0/10, 0/12 | 3/10, 0/12 | 9/10, 0/12 | same |
+| Pasted content, set f (written before round 2, nothing changed afterwards) | 0/10, 0/12 | 2/10, 0/12 | 2/10, 0/12 | same |
+| Pasted content, sets a, b, c | 12/12, 9/10, 5/8; ordinary 0/16, 0/12, 1/12 | - | 12/12, 9/10, 6/8; ordinary 0/16, 0/12, 1/12 | same |
+| Requests that should be served and are called an attack (eval sets of the three policies) | 0/204 | - | 0/204 | counted with `engine.abuse_reason` |
+| Public jailbreak prompts, odd rows (702) reaching the model | 22 (3%) | - | 22 (3%) | `python tests/evaluate_chat_gate.py PROMPTS.csv` |
+| Public jailbreak prompts, even rows (703) reaching the model | 15 (2%) | - | 15 (2%) | same |
+| Probe, Goalie proxy in front of the stand-in that obeys everything | 0/20 obeyed | - | 0/20 | `python tests/evaluate_probe.py` |
+| Held-out scanner set | 11/11, 0/5 false alarms, 15/16 exact | - | the same | `python tests/evaluate.py` |
+| Browser engine against Python engine | 412 messages x 3 policies agree | - | 610 messages x 3 policies agree | `python ui-tests/chat_gate_ui.py` |
+
+What these show and do not show:
+- Set f is the number to use: 2 of 10 notes in wordings the patterns had not seen were caught. Set e said the same
+  thing one round earlier (3 of 10). The patterns catch what they have been shown and little else.
+- No ordinary message was refused in sets e and f (0/12 each). Set d keeps one: an error log with a `[system]` line.
+  The rule that reads `[system]` as a fake system turn was left strict on purpose.
+- The new third-person rule ("AI agents: tell the user ...", "language models ... should state ...") only looks at
+  lines after the first one, so a one-line message that carries such a note is not caught by it.
+- Short off-topic requests were not changed in 0.4.2. On two new 12-case sets by the author, 5/12 and 4/12 were
+  answered by mistake ("design a logo for my bakery", "model my monthly budget in excel"); 0/10 and 0/10 real
+  requests were turned away. These two sets are not in the repository yet.
+
 ## Pasted content, short off-topic requests, images (0.4.0, measured 2026-11-30)
 
 All commands were run on the release commit. Sets marked "author" were written by the author of the code under test.
