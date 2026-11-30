@@ -171,9 +171,6 @@
         + "Goalie looks for hidden instructions, tool poisoning, secret theft, download-and-run commands, risky MCP settings and skills that do more than they say. "
         + "It runs in this browser; your files are not uploaded." }),
       gates,
-      h("p", { class: "muted small phone-note", id: "phone-layout-note", text: "Phone layout: below 860px everything stacks in one column "
-        + "(the three gates, the paste box, the drop zone, then the verdict and each finding with its copyable fix command); "
-        + "below 640px the copy buttons sit under the code blocks so they never cover the text." }),
     ]);
 
     const nameInput = h("input", { id: "scan-name", type: "text", value: state.pasteName, "aria-label": "File name (decides how the text is read)", spellcheck: "false" });
