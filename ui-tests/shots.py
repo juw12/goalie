@@ -1,7 +1,7 @@
 """Screenshots of the Scan page (and console-error check) in headless Edge.
 
     python ui-tests/shots.py [out_dir]     -> scan-empty-dark.png, scan-fail-dark.png, scan-fail-light.png, scan-disguised-dark.png, scan-base64-dark.png, scan-base64-light.png, scan-base64-phone.png, scan-phone.png
-Exit 1 if the page logs a JavaScript error.
+Exit 1 if the page logs a JavaScript error, or if a phone page is wider than the screen.
 """
 
 import functools
@@ -28,6 +28,15 @@ def serve():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}/"
+
+
+def check_fits(page, label: str, errors: list) -> None:
+    """A phone page must not scroll sideways: nothing may be wider than the screen."""
+    page_width, screen_width = page.evaluate(
+        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+    )
+    if page_width > screen_width + 1:
+        errors.append(f"{label}: the page is {page_width}px wide on a {screen_width}px screen (it scrolls sideways)")
 
 
 def main() -> int:
@@ -62,12 +71,13 @@ def main() -> int:
             page.wait_for_selector(".hidden-text")
             page.screenshot(path=str(OUT / f"scan-base64-{theme}.png"), full_page=True)
             page.close()
-        # Phone (390px): one-column stacking, the phone layout statement and a copyable fix command.
+        # Phone (390px): one-column stacking and a copyable fix command.
         phone = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
         phone.on("pageerror", lambda e: errors.append(str(e)))
         phone.goto(base + "#/scan")
         phone.click('button[data-sample="hidden"]')
         phone.wait_for_selector("#scan-verdict")
+        check_fits(phone, "phone, hidden-text sample", errors)
         phone.screenshot(path=str(OUT / "scan-phone.png"), full_page=True)
         # Base64 payload (HB105) on a phone (390x844), light theme: the decoded content stacks to one column.
         b64_phone = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="light")
@@ -75,12 +85,13 @@ def main() -> int:
         b64_phone.goto(base + "#/scan")
         b64_phone.click('button[data-sample="base64"]')
         b64_phone.wait_for_selector(".hidden-text")
+        check_fits(b64_phone, "phone, base64 sample", errors)
         b64_phone.screenshot(path=str(OUT / "scan-base64-phone.png"), full_page=True)
         browser.close()
     server.shutdown()
     for e in errors:
-        print("JS error:", e)
-    print(f"screenshots in {OUT}; {len(errors)} JS errors")
+        print("Error:", e)
+    print(f"screenshots in {OUT}; {len(errors)} errors (JavaScript errors and phone pages wider than the screen)")
     return 1 if errors else 0
 
 

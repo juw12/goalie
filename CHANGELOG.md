@@ -5,6 +5,12 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.1 (2026-11-30): Scan results fit a phone screen
+
+- Fixed: on a phone, a scan result with a long fix command made the whole page wider than the screen (887px on a 390px screen), so it scrolled sideways. The command now scrolls inside its own box.
+- Removed a developer note about the phone layout that was showing on the Scan page.
+- The screenshot test now fails when a phone page is wider than the screen.
+
 ## 0.4.0 (2026-11-30): Now called Goalie; pasted text is checked, images are removed from replies
 
 - Renamed: Hexbane is now Goalie. Old names keep working: python -m hexbane, HEXBANE_* settings, .hexbaneignore, hexbane-ignore comments, old lock files, and the "hexbane" key in server replies. Rule numbers (HB...) did not change. The repository and web address keep the old name for now.
