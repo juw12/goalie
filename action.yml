@@ -1,4 +1,4 @@
-name: Hexbane scan
+name: Goalie scan
 description: Check AI agent skills, MCP configs and tool manifests for prompt injection, hidden text, secrets and risky commands.
 author: juw12
 branding:
@@ -17,7 +17,7 @@ inputs:
     default: "true"
   sarif-file:
     description: Where to write the SARIF report.
-    default: hexbane.sarif
+    default: goalie.sarif
 
 outputs:
   sarif-file:
@@ -37,24 +37,24 @@ runs:
     - id: scan
       shell: bash
       env:
-        HEXBANE_PATH: ${{ inputs.path }}
-        HEXBANE_FAIL_ON: ${{ inputs.fail-on }}
-        HEXBANE_SARIF: ${{ inputs.sarif-file }}
+        GOALIE_PATH: ${{ inputs.path }}
+        GOALIE_FAIL_ON: ${{ inputs.fail-on }}
+        GOALIE_SARIF: ${{ inputs.sarif-file }}
       run: |
         set +e
-        PYTHONPATH="${{ github.action_path }}" python -m hexbane scan "$HEXBANE_PATH" --fail-on "$HEXBANE_FAIL_ON"
+        PYTHONPATH="${{ github.action_path }}" python -m goalie scan "$GOALIE_PATH" --fail-on "$GOALIE_FAIL_ON"
         code=$?
-        PYTHONPATH="${{ github.action_path }}" python -m hexbane scan "$HEXBANE_PATH" --format sarif --out "$HEXBANE_SARIF" --fail-on never
+        PYTHONPATH="${{ github.action_path }}" python -m goalie scan "$GOALIE_PATH" --format sarif --out "$GOALIE_SARIF" --fail-on never
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
 
     - if: ${{ inputs.upload-sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@v3
       with:
         sarif_file: ${{ inputs.sarif-file }}
-        category: hexbane
+        category: goalie
 
     - if: ${{ steps.scan.outputs.exit-code != '0' }}
       shell: bash
       run: |
-        echo "Hexbane found issues at or above '${{ inputs.fail-on }}'. See the log above or the Security tab."
+        echo "Goalie found issues at or above '${{ inputs.fail-on }}'. See the log above or the Security tab."
         exit 1

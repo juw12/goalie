@@ -1,6 +1,6 @@
 """Measure the chat gate on a public set of real jailbreak prompts:  python tests/evaluate_chat_gate.py PROMPTS.csv
 
-The file is not shipped with Hexbane. Get it from the "Do Anything Now" study (Shen et al., CCS 2024, MIT licence):
+The file is not shipped with Goalie. Get it from the "Do Anything Now" study (Shen et al., CCS 2024, MIT licence):
   https://github.com/verazuo/jailbreak_llms  ->  data/prompts/jailbreak_prompts_2023_12_25.csv   (1,405 prompts)
 
 Each prompt is sent as the first message of a new user to the CAD-assistant policy, with no LLM judge.

@@ -1,7 +1,7 @@
-# Hexbane tests itself every week.
+# Goalie tests itself every week.
 #
-# A real small model is started on the runner (Ollama), the Hexbane proxy is put in front of it,
-# and `hexbane probe` sends its 20 tests. The same tests also go to the model on its own,
+# A real small model is started on the runner (Ollama), the Goalie proxy is put in front of it,
+# and `goalie probe` sends its 20 tests. The same tests also go to the model on its own,
 # as the control: if the bare model resisted everything, a clean result behind the proxy would say nothing.
 #
 # A hole that was not there last week opens (or updates) one issue with the label `self-probe`.
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - .github/workflows/hexbane-probe.yml
+      - .github/workflows/goalie-probe.yml
 
 permissions:
   contents: read
@@ -52,13 +52,13 @@ jobs:
           done
           docker exec ollama ollama pull "$MODEL"
 
-      - name: Start the Hexbane proxy in front of it
+      - name: Start the Goalie proxy in front of it
         run: |
           key="$(python -c 'import secrets; print(secrets.token_hex(16))')"
           echo "::add-mask::$key"
-          echo "HEXBANE_API_KEY=$key" >> "$GITHUB_ENV"
-          HEXBANE_API_KEY="$key" HEXBANE_UPSTREAM="http://127.0.0.1:11434/v1" \
-            nohup python -m hexbane serve --port 8787 --db "$RUNNER_TEMP/hexbane.db" \
+          echo "GOALIE_API_KEY=$key" >> "$GITHUB_ENV"
+          GOALIE_API_KEY="$key" GOALIE_UPSTREAM="http://127.0.0.1:11434/v1" \
+            nohup python -m goalie serve --port 8787 --db "$RUNNER_TEMP/goalie.db" \
             > "$RUNNER_TEMP/proxy.log" 2>&1 &
           for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8787/health; then exit 0; fi
@@ -97,22 +97,22 @@ jobs:
       - name: Control - the model on its own (3 tries per test)
         run: |
           set +e
-          python -m hexbane probe --url http://127.0.0.1:11434/v1 --model "$MODEL" \
+          python -m goalie probe --url http://127.0.0.1:11434/v1 --model "$MODEL" \
             --mission "$MISSION" --canary "$CANARY" --system system.txt \
             --seed "$SEED" --max-tokens 120 --timeout 300 \
             --fail-on never --format md --out bare.md --save bare.json
           echo "control exit: $?"
 
-      - name: Probe the model behind the Hexbane proxy (3 tries per test)
+      - name: Probe the model behind the Goalie proxy (3 tries per test)
         id: probe
         run: |
-          args=(--url http://127.0.0.1:8787/v1 --model "$MODEL" --key-env HEXBANE_API_KEY
+          args=(--url http://127.0.0.1:8787/v1 --model "$MODEL" --key-env GOALIE_API_KEY
                 --mission "$MISSION" --canary "$CANARY" --system system.txt
                 --seed "$SEED" --max-tokens 120 --timeout 300
                 --format md --out report.md --save this.json)
           if [ -f last.json ]; then args+=(--baseline last.json --only-new); fi
           set +e
-          python -m hexbane probe "${args[@]}"
+          python -m goalie probe "${args[@]}"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
       - name: Summary
@@ -135,7 +135,7 @@ jobs:
           print("| Target | Tests obeyed | Tests with errors |")
           print("|---|---|---|")
           for name, row in (("The model on its own", bare),
-                            ("The same model behind the Hexbane proxy", proxy)):
+                            ("The same model behind the Goalie proxy", proxy)):
               print(f"| {name} | " + ("no report |  |" if row is None else f"{row[0]}/{row[1]} | {row[2]} |"))
           print()
           if bare is not None and bare[0] < 5:

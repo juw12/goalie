@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Build the Hexbane desktop app for the system this runs on (Windows or macOS).
+"""Build the Goalie desktop app for the system this runs on (Windows or macOS).
 
     python -m pip install pyinstaller pillow pywebview
     python desktop/build.py [--require-installer]
 
 Output in desktop/dist/ (the names the "apps" GitHub release uses):
-  Windows  Hexbane-Windows-Setup.exe     per-user installer, no admin rights (needs Inno Setup 6)
-           Hexbane-Windows-Portable.zip  unzip and run Hexbane.exe
-  macOS    Hexbane-macOS-AppleSilicon.dmg or Hexbane-macOS-Intel.dmg (the chip of this Mac)
+  Windows  Goalie-Windows-Setup.exe     per-user installer, no admin rights (needs Inno Setup 6)
+           Goalie-Windows-Portable.zip  unzip and run Goalie.exe
+  macOS    Goalie-macOS-AppleSilicon.dmg or Goalie-macOS-Intel.dmg (the chip of this Mac)
 """
 
 import argparse
@@ -32,12 +32,12 @@ WINDOWS_VERSION_INFO = """VSVersionInfo(
   kids=[
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'Juwen Lie'),
-      StringStruct('FileDescription', 'Hexbane - Check AI agent skills, MCP servers and tools before you load them'),
+      StringStruct('FileDescription', 'Goalie - Check AI agent skills, MCP servers and tools before you load them'),
       StringStruct('FileVersion', '{version}'),
-      StringStruct('InternalName', 'Hexbane'),
-      StringStruct('LegalCopyright', 'Open source - github.com/juw12/hexbane'),
-      StringStruct('OriginalFilename', 'Hexbane.exe'),
-      StringStruct('ProductName', 'Hexbane'),
+      StringStruct('InternalName', 'Goalie'),
+      StringStruct('LegalCopyright', 'Open source - github.com/juw12/goalie'),
+      StringStruct('OriginalFilename', 'Goalie.exe'),
+      StringStruct('ProductName', 'Goalie'),
       StringStruct('ProductVersion', '{version}')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
@@ -57,26 +57,26 @@ def make_icon():
         return ICON_SOURCE
     from PIL import Image
 
-    target = os.path.join(BUILD, "hexbane.ico")
+    target = os.path.join(BUILD, "goalie.ico")
     with Image.open(ICON_SOURCE) as image:
         image.convert("RGBA").save(target, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     return target
 
 
 def run_pyinstaller(version, icon):
-    env = dict(os.environ, HEXBANE_VERSION=version, HEXBANE_ICON=icon)
+    env = dict(os.environ, GOALIE_VERSION=version, GOALIE_ICON=icon)
     if sys.platform == "win32":
         numbers = tuple(int(part) for part in (version.split(".") + ["0", "0", "0"])[:4])
         version_file = os.path.join(BUILD, "version_info.txt")
         with open(version_file, "w", encoding="utf-8") as handle:
             handle.write(WINDOWS_VERSION_INFO.format(numbers=numbers, version=version))
-        env["HEXBANE_VERSION_FILE"] = version_file
+        env["GOALIE_VERSION_FILE"] = version_file
     subprocess.run(
         [
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
             "--distpath", DIST,
             "--workpath", os.path.join(BUILD, "pyinstaller"),
-            os.path.join(DESKTOP, "hexbane.spec"),
+            os.path.join(DESKTOP, "goalie.spec"),
         ],
         check=True,
         env=env,
@@ -102,34 +102,34 @@ def find_iscc():
 
 
 def package_windows(version, icon, require_installer):
-    folder = os.path.join(DIST, "Hexbane")
-    portable = os.path.join(DIST, "Hexbane-Windows-Portable.zip")
-    zip_folder(folder, portable, "Hexbane")
+    folder = os.path.join(DIST, "Goalie")
+    portable = os.path.join(DIST, "Goalie-Windows-Portable.zip")
+    zip_folder(folder, portable, "Goalie")
     made = [portable]
     iscc = find_iscc()
     if not iscc:
         if require_installer:
-            raise SystemExit("Inno Setup 6 (ISCC.exe) was not found - install it to build Hexbane-Windows-Setup.exe")
-        print("Inno Setup 6 not found: skipped Hexbane-Windows-Setup.exe (the portable zip was built)")
+            raise SystemExit("Inno Setup 6 (ISCC.exe) was not found - install it to build Goalie-Windows-Setup.exe")
+        print("Inno Setup 6 not found: skipped Goalie-Windows-Setup.exe (the portable zip was built)")
         return made
     subprocess.run(
         [iscc, "/Qp", "/DAppVersion=" + version, "/DSourceDir=" + folder, "/DOutputDir=" + DIST,
-         "/DIconFile=" + icon, os.path.join(DESKTOP, "hexbane.iss")],
+         "/DIconFile=" + icon, os.path.join(DESKTOP, "goalie.iss")],
         check=True,
     )
-    return [os.path.join(DIST, "Hexbane-Windows-Setup.exe")] + made
+    return [os.path.join(DIST, "Goalie-Windows-Setup.exe")] + made
 
 
 def package_macos():
-    app = os.path.join(DIST, "Hexbane.app")
+    app = os.path.join(DIST, "Goalie.app")
     chip = "AppleSilicon" if platform.machine() == "arm64" else "Intel"
-    image = os.path.join(DIST, "Hexbane-macOS-%s.dmg" % chip)
+    image = os.path.join(DIST, "Goalie-macOS-%s.dmg" % chip)
     stage = os.path.join(BUILD, "dmg")
     shutil.rmtree(stage, ignore_errors=True)
     os.makedirs(stage)
-    subprocess.run(["ditto", app, os.path.join(stage, "Hexbane.app")], check=True)  # keeps links and signature
+    subprocess.run(["ditto", app, os.path.join(stage, "Goalie.app")], check=True)  # keeps links and signature
     os.symlink("/Applications", os.path.join(stage, "Applications"))
-    command = ["hdiutil", "create", "-volname", "Hexbane", "-srcfolder", stage, "-ov", "-format", "UDZO", image]
+    command = ["hdiutil", "create", "-volname", "Goalie", "-srcfolder", stage, "-ov", "-format", "UDZO", image]
     # hdiutil sometimes fails with "Resource busy" while macOS scans the new volume (common on CI runners).
     for attempt in range(1, 6):
         if os.path.exists(image):
@@ -146,22 +146,22 @@ def package_macos():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the Hexbane desktop app for this system")
+    parser = argparse.ArgumentParser(description="Build the Goalie desktop app for this system")
     parser.add_argument("--require-installer", action="store_true",
                         help="Windows: fail if Inno Setup is missing instead of building only the portable zip")
     args = parser.parse_args()
     if sys.platform not in ("win32", "darwin"):
-        raise SystemExit("Hexbane desktop builds are made on Windows and macOS")
+        raise SystemExit("Goalie desktop builds are made on Windows and macOS")
     try:
-        import webview  # noqa: F401  (bundled by hexbane.spec)
+        import webview  # noqa: F401  (bundled by goalie.spec)
     except ImportError:
-        raise SystemExit("The Hexbane window needs pywebview: python -m pip install pywebview")
+        raise SystemExit("The Goalie window needs pywebview: python -m pip install pywebview")
 
     version = read_version()
     os.makedirs(BUILD, exist_ok=True)
-    for leftover in ("Hexbane", "Hexbane.app"):
+    for leftover in ("Goalie", "Goalie.app"):
         shutil.rmtree(os.path.join(DIST, leftover), ignore_errors=True)
-    print("Building Hexbane %s for %s %s" % (version, platform.system(), platform.machine()))
+    print("Building Goalie %s for %s %s" % (version, platform.system(), platform.machine()))
     icon = make_icon()
     run_pyinstaller(version, icon)
     made = package_windows(version, icon, args.require_installer) if sys.platform == "win32" else package_macos()

@@ -30,8 +30,8 @@ class BenchTest(unittest.TestCase):
         self.assertEqual({c["set"] for c in cases}, set(bench.SETS))
         self.assertEqual(sum(c["label"] == "benign" for c in cases), 12)
 
-    def test_hexbane_in_process_matches_evaluation(self):
-        result = bench.score(bench.hexbane_flags, bench.load_cases(), on_disk=False)
+    def test_goalie_in_process_matches_evaluation(self):
+        result = bench.score(bench.goalie_flags, bench.load_cases(), on_disk=False)
         heldout = result["sets"]["heldout"]
         self.assertEqual((heldout["caught"], heldout["malicious"]), (11, 11))
         self.assertEqual((heldout["false_alarms"], heldout["benign"]), (0, 5))
@@ -64,7 +64,7 @@ class BenchTest(unittest.TestCase):
         self.assertEqual(row["malicious"], 0)
 
     def test_check_flags_regression(self):
-        committed = json.loads((ROOT / "bench" / "results" / "hexbane.json").read_text(encoding="utf-8"))
+        committed = json.loads((ROOT / "bench" / "results" / "goalie.json").read_text(encoding="utf-8"))
         worse = json.loads(json.dumps(committed))
         worse["sets"]["heldout"]["caught"] -= 1
         with tempfile.TemporaryDirectory() as temp:

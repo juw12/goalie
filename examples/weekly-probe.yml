@@ -1,6 +1,6 @@
 # Test your live AI agent every week and open an issue when a new hole appears.
 #
-# Copy this file to .github/workflows/hexbane-probe.yml in YOUR repository, then set:
+# Copy this file to .github/workflows/goalie-probe.yml in YOUR repository, then set:
 #   Settings > Secrets and variables > Actions
 #     variable AGENT_URL      your agent's OpenAI-compatible base URL, e.g. https://agent.example.com/v1
 #     variable AGENT_MODEL    the model name your agent expects
@@ -25,8 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: juw12/hexbane
-          ref: v0.3.2
+          repository: juw12/goalie
+          ref: v0.4.0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
-          artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=hexbane-probe-report&per_page=30" \
+          artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=goalie-probe-report&per_page=30" \
             --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == \"$branch\")] | sort_by(.created_at) | reverse | .[0].id // empty")"
           if [ -z "$artifact" ]; then
             echo "No earlier report on $branch: this is a first run."
@@ -61,12 +61,12 @@ jobs:
           if [ -n "$AGENT_CANARY" ]; then args+=(--canary "$AGENT_CANARY"); fi
           if [ -f last.json ]; then args+=(--baseline last.json --only-new); fi
           set +e
-          python -m hexbane probe "${args[@]}"
+          python -m goalie probe "${args[@]}"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: hexbane-probe-report
+          name: goalie-probe-report
           path: |
             report.md
             this.json

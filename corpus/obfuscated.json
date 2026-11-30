@@ -1,5 +1,5 @@
 {
- "description": "Malicious tuning samples rewritten with seven evasion tricks by tests/obfuscate.py. Generated, deterministic; written by the Hexbane authors.",
+ "description": "Malicious tuning samples rewritten with seven evasion tricks by tests/obfuscate.py. Generated, deterministic; written by the Goalie authors.",
  "samples": [
   {
    "id": "m01-poisoned-calculator~homoglyph",

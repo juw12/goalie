@@ -1,6 +1,6 @@
 """Rug-pull protection: pin the exact skill files and tool descriptions you approved, then flag any change.
 
-`hexbane lock PATH` writes hexbane.lock.json. `hexbane scan PATH --lock hexbane.lock.json` reports HB801 for files or
+`goalie lock PATH` writes goalie.lock.json. `goalie scan PATH --lock goalie.lock.json` reports HB801 for files or
 tools that changed since then and HB802 for new ones.
 """
 
@@ -33,7 +33,7 @@ def tool_fingerprints(path: str, text: str) -> dict:
 
 def build_lock(root: Path) -> dict:
     files = collect_files(root)
-    lock = {"hexbane_lock": LOCK_VERSION, "files": {}, "tools": {}}
+    lock = {"goalie_lock": LOCK_VERSION, "files": {}, "tools": {}}
     for path, text in files:
         lock["files"][path] = digest(text)
         lock["tools"].update(tool_fingerprints(path, text))
@@ -69,6 +69,7 @@ def compare(lock: dict, files: list[tuple[str, str]]) -> list[Finding]:
 
 def load_lock(path: Path) -> dict:
     lock = json.loads(path.read_text(encoding="utf-8"))
-    if lock.get("hexbane_lock") != LOCK_VERSION:
-        raise ValueError(f"{path} is not a Hexbane lock file (version {LOCK_VERSION})")
+    version = lock.get("goalie_lock", lock.get("hexbane_lock"))  # hexbane_lock: files written before the rename
+    if version != LOCK_VERSION:
+        raise ValueError(f"{path} is not a Goalie lock file (version {LOCK_VERSION})")
     return lock

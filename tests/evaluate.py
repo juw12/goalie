@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from hexbane.scanner import collect_files, scan_files  # noqa: E402
+from goalie.scanner import collect_files, scan_files  # noqa: E402
 
 
 def decode(files: dict) -> list[tuple[str, str]]:
@@ -76,7 +76,7 @@ def obfuscation() -> list[str]:
     "Rules kept" counts the rules the original, undisguised sample triggers that still fire on the disguised copy.
     Runs twice: with the unfolding and squeeze passes switched off (how v0.1 behaved) and on.
     """
-    import hexbane.scanner as scanner_module
+    import goalie.scanner as scanner_module
 
     data = json.loads((ROOT / "corpus" / "obfuscated.json").read_text(encoding="utf-8"))
     sources = {s["id"]: s for s in json.loads((ROOT / "corpus" / "tuning.json").read_text(encoding="utf-8"))["samples"]}

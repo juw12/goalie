@@ -42,7 +42,7 @@ def sort_key(release):
 
 check(releases == sorted(releases, key=sort_key, reverse=True), "versions.json is not newest first")
 
-shipping = json.loads((ROOT / "hexbane" / "rules.json").read_text(encoding="utf-8"))["version"]
+shipping = json.loads((ROOT / "goalie" / "rules.json").read_text(encoding="utf-8"))["version"]
 check(
     version_ids[0] == shipping,
     f"rules.json says {shipping} but the newest entry in web/versions.json is {version_ids[0]}: add the entry",

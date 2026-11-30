@@ -1,7 +1,7 @@
-// Service worker: makes Hexbane installable and lets it open offline.
+// Service worker: makes Goalie installable and lets it open offline.
 // Only same-origin files are cached; the app makes no third-party requests.
 
-const CACHE_NAME = "hexbane-shell-v2";
+const CACHE_NAME = "goalie-shell-v2";
 const SHELL_FILES = [
   "./",
   "index.html",
@@ -32,7 +32,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => (key.startsWith("scopeguard-") || key.startsWith("hexbane-")) && key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => ["scopeguard-", "hexbane-", "goalie-"].some((prefix) => key.startsWith(prefix)) && key !== CACHE_NAME).map((key) => caches.delete(key)))
     )
   );
   self.clients.claim();

@@ -1,4 +1,4 @@
-/* Hexbane browser scanner: a line-for-line port of hexbane/scanner.py using the same rules.json.
+/* Goalie browser scanner: a line-for-line port of goalie/scanner.py using the same rules.json.
    The UI test suite runs both on the whole corpus and requires identical findings (rule, file, line). */
 (function (global) {
   "use strict";
@@ -183,10 +183,11 @@
       for (const number of [line, line - 1]) {
         if (number > 0 && number <= this.lines.length) {
           const content = this.lines[number - 1];
-          const marker = content.indexOf("hexbane-ignore");
-          if (marker === -1) continue;
-          if (number === line - 1 && content.indexOf("hexbane-ignore-next-line") === -1) continue;
-          const ids = content.slice(marker).match(/HB\d{3}/g) || [];
+          // goalie-ignore, or the old hexbane-ignore
+          const found = /(?:goalie|hexbane)-ignore(-next-line)?/.exec(content);
+          if (!found) continue;
+          if (number === line - 1 && !found[1]) continue;
+          const ids = content.slice(found.index).match(/HB\d{3}/g) || [];
           if (!ids.length || ids.includes(ruleId)) return true;
         }
       }
@@ -255,7 +256,7 @@
   const FOLD_GAPS = /(?<=\S)[ \t]{2,}(?=\S)/g;
 
   // Keep, for every output character, the index of the input character it came from (so findings keep their
-  // line numbers) and whether it was produced by undoing a disguise. Mirrors fold_sub in hexbane/scanner.py.
+  // line numbers) and whether it was produced by undoing a disguise. Mirrors fold_sub in goalie/scanner.py.
   function foldSub(text, source, disguised, pattern, replace, mark) {
     if (mark === undefined) mark = true;
     let out = "";
@@ -346,7 +347,7 @@
   // ------------------------------------------------------------ letter-spaced text (squeeze pass)
   // Letters typed one space apart lose their word gaps once joined, so the fold pass cannot read them. For each line
   // with a run of 8+ spaced letters, remove every space and match space-tolerant versions of the fold rules; a match
-  // only counts if it covers part of the run. Mirrors scan_squeezed in hexbane/scanner.py.
+  // only counts if it covers part of the run. Mirrors scan_squeezed in goalie/scanner.py.
   const SQUEEZE_RUN = /(?<![A-Za-z0-9])[A-Za-z](?:[ \t]{1,3}[A-Za-z]){7,}(?![A-Za-z0-9])/g;
 
   function squeezePatterns(rule) {
@@ -708,9 +709,9 @@
     for (const row of fileRows) row.verdict = verdictFor(perFile[row.path] || "info");
     const worst = findings.reduce((m, f) => Math.max(m, SEVERITY_ORDER[f.severity]), 0);
     const worstName = Object.keys(SEVERITY_ORDER).find((k) => SEVERITY_ORDER[k] === worst);
-    return { tool: "hexbane", version: R.version, verdict: verdictFor(worstName), counts,
+    return { tool: "goalie", version: R.version, verdict: verdictFor(worstName), counts,
       files_scanned: fileRows.length, files: fileRows, skipped: skipped || [], findings };
   }
 
-  global.HexbaneScan = { loadRules, scanFiles, scanText, stripHidden, verdictFor, get rules() { return R; } };
+  global.GoalieScan = { loadRules, scanFiles, scanText, stripHidden, verdictFor, get rules() { return R; } };
 })(typeof window !== "undefined" ? window : globalThis);

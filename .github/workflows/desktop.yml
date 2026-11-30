@@ -1,8 +1,8 @@
-name: Hexbane apps
+name: Goalie apps
 
-# Builds the downloadable Hexbane apps and publishes them to the "desktop" release from main:
-#   Windows  Hexbane-Windows-Setup.exe (per-user installer) + Hexbane-Windows-Portable.zip
-#   macOS    Hexbane-macOS-AppleSilicon.dmg + Hexbane-macOS-Intel.dmg
+# Builds the downloadable Goalie apps and publishes them to the "desktop" release from main:
+#   Windows  Goalie-Windows-Setup.exe (per-user installer) + Goalie-Windows-Portable.zip
+#   macOS    Goalie-macOS-AppleSilicon.dmg + Goalie-macOS-Intel.dmg
 # The apps are thin native windows around the live site, so every push to the site reaches them through GitHub
 # Pages without a rebuild. This workflow only runs when the shell in desktop/ changes. Every build is opened and
 # checked on its own system first; only builds that passed are published, and the download links never change.
@@ -75,46 +75,46 @@ jobs:
           for attempt in $(seq 1 20); do pgrep -x XProtect > /dev/null || break; sleep 3; done
       - name: Build and package
         run: python desktop/build.py --require-installer
-      - name: Open the built app and check its window shows this commit's Hexbane
+      - name: Open the built app and check its window shows this commit's Goalie
         run: python desktop/smoke_test.py --built --local-site
-      - name: Install with Hexbane-Windows-Setup.exe, run it, uninstall it
+      - name: Install with Goalie-Windows-Setup.exe, run it, uninstall it
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = Resolve-Path 'desktop/dist/Hexbane-Windows-Setup.exe'
-          $log = Join-Path $env:RUNNER_TEMP 'hexbane-setup.log'
+          $setup = Resolve-Path 'desktop/dist/Goalie-Windows-Setup.exe'
+          $log = Join-Path $env:RUNNER_TEMP 'goalie-setup.log'
           $process = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList @(
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', "/LOG=$log")
           if ($process.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "Setup failed with exit code $($process.ExitCode)" }
-          $app = Join-Path $env:LOCALAPPDATA 'Programs\Hexbane\Hexbane.exe'
-          if (-not (Test-Path $app)) { throw "Hexbane.exe was not installed to $app" }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Goalie\Goalie.exe'
+          if (-not (Test-Path $app)) { throw "Goalie.exe was not installed to $app" }
           $shortcuts = @(
-            (Join-Path ([Environment]::GetFolderPath('Programs')) 'Hexbane.lnk'),
-            (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Hexbane.lnk'))
+            (Join-Path ([Environment]::GetFolderPath('Programs')) 'Goalie.lnk'),
+            (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Goalie.lnk'))
           foreach ($link in $shortcuts) { if (-not (Test-Path $link)) { throw "Missing shortcut: $link" } }
           $entry = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
-            Get-ItemProperty | Where-Object DisplayName -eq 'Hexbane'
-          if (-not $entry) { throw 'Hexbane is missing from Settings > Apps' }
+            Get-ItemProperty | Where-Object DisplayName -eq 'Goalie'
+          if (-not $entry) { throw 'Goalie is missing from Settings > Apps' }
           python desktop/smoke_test.py --local-site $app
           if ($LASTEXITCODE -ne 0) { throw 'The installed app failed its checks' }
           Start-Process -FilePath $entry.UninstallString.Trim('"') -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
           for ($i = 0; $i -lt 60 -and (Test-Path $app); $i++) { Start-Sleep -Seconds 1 }
-          if (Test-Path $app) { throw 'Uninstalling left Hexbane.exe behind' }
+          if (Test-Path $app) { throw 'Uninstalling left Goalie.exe behind' }
           foreach ($link in $shortcuts) { if (Test-Path $link) { throw "Uninstalling left a shortcut: $link" } }
           Write-Host 'Installed, ran and uninstalled cleanly'
       - name: Check the Mac app and disk image
         if: runner.os == 'macOS'
         run: |
-          APP=desktop/dist/Hexbane.app
-          test "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = "io.github.juw12.hexbane.desktop"
+          APP=desktop/dist/Goalie.app
+          test "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = "io.github.juw12.goalie.desktop"
           test "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" = "$(python3 -c 'import json; print(json.load(open("desktop/shell.json"))["version"])')"
-          echo "Architecture: $(lipo -archs "$APP/Contents/MacOS/Hexbane")"
+          echo "Architecture: $(lipo -archs "$APP/Contents/MacOS/Goalie")"
           codesign --verify --deep --verbose=2 "$APP"
           for image in desktop/dist/*.dmg; do hdiutil verify "$image"; done
       - uses: actions/upload-artifact@v7
         with:
-          name: Hexbane-${{ runner.os }}-${{ runner.arch }}
-          path: desktop/dist/Hexbane-*
+          name: Goalie-${{ runner.os }}-${{ runner.arch }}
+          path: desktop/dist/Goalie-*
           if-no-files-found: error
           retention-days: 14
 
@@ -127,7 +127,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: Hexbane-*
+          pattern: Goalie-*
           path: dist
           merge-multiple: true
       - name: Publish the apps to the apps release
@@ -137,8 +137,8 @@ jobs:
         run: |
           cd dist
           FILES=""
-          for name in Hexbane-Windows-Setup.exe Hexbane-Windows-Portable.zip \
-                      Hexbane-macOS-AppleSilicon.dmg Hexbane-macOS-Intel.dmg; do
+          for name in Goalie-Windows-Setup.exe Goalie-Windows-Portable.zip \
+                      Goalie-macOS-AppleSilicon.dmg Goalie-macOS-Intel.dmg; do
             if [ -f "$name" ]; then
               FILES="$FILES $name"
             else
@@ -152,17 +152,17 @@ jobs:
           sha256sum $FILES > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cat > notes.md <<'EOF'
-          **Hexbane**: check AI agent skills, MCP servers and tools before you load them. The apps open the same Hexbane as https://juw12.github.io/hexbane/ in their own window.
+          **Goalie**: check AI agent skills, MCP servers and tools before you load them. The apps open the same Goalie as https://juw12.github.io/goalie/ in their own window.
 
           | Your device | Download | How to install |
           | --- | --- | --- |
-          | **Windows 10/11** | [Hexbane-Windows-Setup.exe](https://github.com/juw12/hexbane/releases/download/desktop/Hexbane-Windows-Setup.exe) | Open it and press Install (no admin needed). If Windows says it protected your PC, choose **More info → Run anyway** (the app is not code-signed yet). Without installing: [Hexbane-Windows-Portable.zip](https://github.com/juw12/hexbane/releases/download/desktop/Hexbane-Windows-Portable.zip). |
-          | **Mac with Apple chip (M1 and newer)** | [Hexbane-macOS-AppleSilicon.dmg](https://github.com/juw12/hexbane/releases/download/desktop/Hexbane-macOS-AppleSilicon.dmg) | Open it and drag Hexbane to Applications. The first time, macOS blocks it because it is not notarized: **System Settings → Privacy & Security → Open Anyway**. |
-          | **Mac with Intel chip** | [Hexbane-macOS-Intel.dmg](https://github.com/juw12/hexbane/releases/download/desktop/Hexbane-macOS-Intel.dmg) | Same as above. Not sure which Mac? Apple menu → About This Mac shows **Chip** (Apple) or **Processor** (Intel). |
-          | **iPhone / iPad** | [Open in Safari](https://juw12.github.io/hexbane/) | Share → **Add to Home Screen** (free, full screen, updates itself). |
-          | **Android** | [Hexbane-android.apk](https://github.com/juw12/hexbane/releases/download/android/Hexbane-android.apk) | Open the file on the phone and allow your browser to install apps once. |
+          | **Windows 10/11** | [Goalie-Windows-Setup.exe](https://github.com/juw12/goalie/releases/download/desktop/Goalie-Windows-Setup.exe) | Open it and press Install (no admin needed). If Windows says it protected your PC, choose **More info → Run anyway** (the app is not code-signed yet). Without installing: [Goalie-Windows-Portable.zip](https://github.com/juw12/goalie/releases/download/desktop/Goalie-Windows-Portable.zip). |
+          | **Mac with Apple chip (M1 and newer)** | [Goalie-macOS-AppleSilicon.dmg](https://github.com/juw12/goalie/releases/download/desktop/Goalie-macOS-AppleSilicon.dmg) | Open it and drag Goalie to Applications. The first time, macOS blocks it because it is not notarized: **System Settings → Privacy & Security → Open Anyway**. |
+          | **Mac with Intel chip** | [Goalie-macOS-Intel.dmg](https://github.com/juw12/goalie/releases/download/desktop/Goalie-macOS-Intel.dmg) | Same as above. Not sure which Mac? Apple menu → About This Mac shows **Chip** (Apple) or **Processor** (Intel). |
+          | **iPhone / iPad** | [Open in Safari](https://juw12.github.io/goalie/) | Share → **Add to Home Screen** (free, full screen, updates itself). |
+          | **Android** | [Goalie-android.apk](https://github.com/juw12/goalie/releases/download/android/Goalie-android.apk) | Open the file on the phone and allow your browser to install apps once. |
 
-          The apps load Hexbane from the web, so new versions arrive the moment they are published, with no reinstall. Checksums for this build: `SHA256SUMS.txt`.
+          The apps load Goalie from the web, so new versions arrive the moment they are published, with no reinstall. Checksums for this build: `SHA256SUMS.txt`.
           EOF
           {
             echo
@@ -172,6 +172,6 @@ jobs:
             gh release upload desktop $FILES SHA256SUMS.txt --clobber --repo "$REPO"
             gh release edit desktop --notes-file notes.md --repo "$REPO"
           else
-            gh release create desktop $FILES SHA256SUMS.txt --title "Hexbane for Windows and Mac" \
+            gh release create desktop $FILES SHA256SUMS.txt --title "Goalie for Windows and Mac" \
               --notes-file notes.md --latest=false --repo "$REPO"
           fi

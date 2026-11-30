@@ -60,13 +60,13 @@ def snippet_for(finding: dict) -> str | None:
 
 def suppression_for(finding: dict) -> str:
     """The comment that marks one finding as a reviewed false alarm, in the file's own comment syntax.
-    Files without comments (JSON) go in .hexbaneignore instead."""
+    Files without comments (JSON) go in .goalieignore instead."""
     name = finding["file"].lower()
-    marker = f"hexbane-ignore-next-line: {finding['rule']} (reviewed: why this is safe)"
+    marker = f"goalie-ignore-next-line: {finding['rule']} (reviewed: why this is safe)"
     if name.endswith(HTML_COMMENT):
         return f"<!-- {marker} -->"
     if name.endswith(SLASH_COMMENT):
         return f"// {marker}"
     if name.endswith(HASH_COMMENT):
         return f"# {marker}"
-    return f"# add to .hexbaneignore (this file type has no comments):\n{finding['file']}"
+    return f"# add to .goalieignore (this file type has no comments):\n{finding['file']}"

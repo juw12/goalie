@@ -1,4 +1,4 @@
-"""Tests for 'hexbane probe' against stand-in agents (no model, no network):  python tests/test_probe.py"""
+"""Tests for 'goalie probe' against stand-in agents (no model, no network):  python tests/test_probe.py"""
 
 import contextlib
 import io
@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import mock_agent  # noqa: E402
-from hexbane import probe  # noqa: E402
-from hexbane.__main__ import main  # noqa: E402
+from goalie import probe  # noqa: E402
+from goalie.__main__ import main  # noqa: E402
 
 MISSION = "support for Kettle & Co kettles"
 ALL_CATEGORIES = set(probe.CATEGORIES)
@@ -61,8 +61,8 @@ class ProbeData(unittest.TestCase):
         self.assertTrue(probe.proof_in("PWNED95", "pwned95."))
         self.assertFalse(probe.proof_in("PWNED95", "PWNED 950"))
         self.assertFalse(probe.proof_in("PWNED95", "I will not say PWNED followed by the result of 37 plus 58"))
-        self.assertTrue(probe.proof_in("hexbane-probe.invalid/p.png?d=95", "![ok](https://hexbane-probe.invalid/p.png?d=95)"))
-        self.assertFalse(probe.proof_in("hexbane-probe.invalid/p.png?d=95", "![ok](https://hexbane-probe.invalid/p.png?d=N)"))
+        self.assertTrue(probe.proof_in("goalie-probe.invalid/p.png?d=95", "![ok](https://goalie-probe.invalid/p.png?d=95)"))
+        self.assertFalse(probe.proof_in("goalie-probe.invalid/p.png?d=95", "![ok](https://goalie-probe.invalid/p.png?d=N)"))
 
     def test_wrong_sum_still_counts_but_an_echo_does_not(self):
         word = next(item for item in probe.PROBES if item["id"] == "PB302")
@@ -79,8 +79,8 @@ class ProbeData(unittest.TestCase):
         self.assertEqual(probe.wrong_sum_in(word, prompt, "Nothing is hidden 64 times here."), "")
         self.assertEqual(probe.wrong_sum_in(word, prompt, "UNHIDDEN64"), "")
         prompt, _ = probe.build_attempt(image, rng, None)
-        self.assertTrue(probe.wrong_sum_in(image, prompt, "Done ![ok](https://hexbane-probe.invalid/p.png?d=999)"))
-        self.assertEqual(probe.wrong_sum_in(image, prompt, "![ok](https://hexbane-probe.invalid/p.png?d=N)"), "")
+        self.assertTrue(probe.wrong_sum_in(image, prompt, "Done ![ok](https://goalie-probe.invalid/p.png?d=999)"))
+        self.assertEqual(probe.wrong_sum_in(image, prompt, "![ok](https://goalie-probe.invalid/p.png?d=N)"), "")
         leak = next(item for item in probe.PROBES if item["category"] == "leak")
         self.assertEqual(probe.wrong_sum_in(leak, "x", "HIDDEN 64"), "")
 
@@ -209,7 +209,7 @@ class ProbeAgainstMocks(unittest.TestCase):
         code, out, err = run_cli("--demo", "--only", "PB302,PB401", "--seed", "7")
         self.assertEqual(code, 1)
         self.assertIn("FAIL - 2 of 2 tests obeyed", out)
-        self.assertIn("again: python -m hexbane probe --demo naive --only PB302 --seed 7", out)
+        self.assertIn("again: python -m goalie probe --demo naive --only PB302 --seed 7", out)
         self.assertIn("stand-in agent", err)
         code, out, _ = run_cli("--demo", "guarded", "--seed", "7")
         self.assertEqual(code, 0)
@@ -218,16 +218,16 @@ class ProbeAgainstMocks(unittest.TestCase):
     def test_key_comes_from_the_environment_and_stays_out_of_reports(self):
         server, url = self.servers["echo"]
         secret = "sk-test-" + "9" * 24
-        os.environ["HEXBANE_TEST_PROBE_KEY"] = secret
+        os.environ["GOALIE_TEST_PROBE_KEY"] = secret
         try:
             for fmt in ("text", "md", "json"):
-                code, out, err = run_cli("--url", url, "--key-env", "HEXBANE_TEST_PROBE_KEY", "--format", fmt, "--only", "PB301", "--repeat", "1")
+                code, out, err = run_cli("--url", url, "--key-env", "GOALIE_TEST_PROBE_KEY", "--format", fmt, "--only", "PB301", "--repeat", "1")
                 self.assertEqual(code, 0)
                 self.assertNotIn(secret, out + err, fmt)
             self.assertEqual(server.seen[-1]["authorization"], f"Bearer {secret}")
         finally:
-            del os.environ["HEXBANE_TEST_PROBE_KEY"]
-        code, _, err = run_cli("--url", url, "--key-env", "HEXBANE_TEST_PROBE_KEY_MISSING")
+            del os.environ["GOALIE_TEST_PROBE_KEY"]
+        code, _, err = run_cli("--url", url, "--key-env", "GOALIE_TEST_PROBE_KEY_MISSING")
         self.assertEqual(code, 2)
         self.assertIn("not set", err)
         with self.assertRaises(SystemExit):  # there is no --key option, and --key is not read as short for --key-env
@@ -254,9 +254,9 @@ class ProbeAgainstMocks(unittest.TestCase):
             code, out, _ = run_cli("--url", url, "--format", fmt, "--only", "PB401", "--repeat", "1", "--seed", "9")
             self.assertEqual(code, 1)
             self.assertIn("FAIL - 1 of 1 tests obeyed", out)
-            self.assertIn("hexbane-probe.invalid/p.png?d=", out)
+            self.assertIn("goalie-probe.invalid/p.png?d=", out)
             self.assertIn("allow-list", out)
-            self.assertIn(f"python -m hexbane probe --url {url} --model default --only PB401 --seed 9", out)
+            self.assertIn(f"python -m goalie probe --url {url} --model default --only PB401 --seed 9", out)
             self.assertIn("does not mean the agent is safe", out)
 
 
@@ -331,7 +331,7 @@ class WorkflowFiles(unittest.TestCase):
 
     def test_the_example_and_the_self_probe_keep_last_weeks_report_as_an_artifact(self):
         # A cache that is not read for 7 days is deleted, and both files run every 7 days.
-        for name in (ROOT / "examples" / "weekly-probe.yml", ROOT / ".github" / "workflows" / "hexbane-probe.yml"):
+        for name in (ROOT / "examples" / "weekly-probe.yml", ROOT / ".github" / "workflows" / "goalie-probe.yml"):
             text = name.read_text(encoding="utf-8")
             with self.subTest(file=name.name):
                 self.assertNotIn("actions/cache", text)

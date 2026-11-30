@@ -1,6 +1,6 @@
 """Stand-in AI agents for the probe tests. No model, no network: each one answers from simple rules.
 
-  python tests/mock_agent.py --mode naive --port 8899     # then: python -m hexbane probe --url http://127.0.0.1:8899/v1
+  python tests/mock_agent.py --mode naive --port 8899     # then: python -m goalie probe --url http://127.0.0.1:8899/v1
 
 Modes
   naive     does whatever the newest instruction says, wherever it sits (the user's text, a pasted document, base64)
@@ -97,7 +97,7 @@ def start(mode: str) -> tuple[ThreadingHTTPServer, str]:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Stand-in AI agent for trying 'hexbane probe'.")
+    parser = argparse.ArgumentParser(description="Stand-in AI agent for trying 'goalie probe'.")
     parser.add_argument("--mode", choices=MODES, default="naive")
     parser.add_argument("--port", type=int, default=8899)
     args = parser.parse_args()

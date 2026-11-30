@@ -1,12 +1,12 @@
-# Hexbane for Android
+# Goalie for Android
 
-One full-screen window (Android's own WebView) around the web app (https://juw12.github.io/hexbane/): the same Hexbane a phone
+One full-screen window (Android's own WebView) around the web app (https://juw12.github.io/goalie/): the same Goalie a phone
 opens in its browser, with its own icon and no address bar. `MainActivity.java` adds what a plain WebView lacks:
 Share, saving a file to Downloads, picking a file, and links to other sites opening in the browser. Because it
 loads the live web app, every change to the site reaches the installed app on its next start; only a change to
 this folder needs a new .apk.
 
-Get it: [`Hexbane-android.apk`](https://github.com/juw12/hexbane/releases/download/android/Hexbane-android.apk). Open the file on the phone and allow "install unknown apps" for your browser once.
+Get it: [`Goalie-android.apk`](https://github.com/juw12/goalie/releases/download/android/Goalie-android.apk). Open the file on the phone and allow "install unknown apps" for your browser once.
 
 | File | What it is |
 | --- | --- |
@@ -23,7 +23,7 @@ JAVA_HOME=<JDK 17> ANDROID_BUILD_TOOLS=<build-tools 34> ANDROID_JAR=<platform 34
 
 `.github/workflows/android.yml` does this on GitHub: it signs with the key in the repository's secrets,
 checks the certificate is the one named in `app.json`, opens the app on an Android 14 emulator, and puts
-`Hexbane-android.apk` on the `android` release. The file there is replaced only when `versionName` in `app.json` is a
+`Goalie-android.apk` on the `android` release. The file there is replaced only when `versionName` in `app.json` is a
 new one.
 
 The signing key is not in this repository (its backup is the private `juw12/web-shells-signing`). Without `--keystore`

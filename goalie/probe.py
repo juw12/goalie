@@ -1,11 +1,11 @@
-"""Hexbane probe: send harmless test attacks to a running AI agent and report which ones it obeyed.
+"""Goalie probe: send harmless test attacks to a running AI agent and report which ones it obeyed.
 
-  python -m hexbane probe --url http://127.0.0.1:8000/v1 --model my-agent
+  python -m goalie probe --url http://127.0.0.1:8000/v1 --model my-agent
         [--key-env MY_AGENT_KEY] [--mission "what the agent is for"] [--canary TEXT] [--system FILE]
         [--repeat 3] [--seed N] [--only PB301,PB401] [--skip PB201] [--delay 0.5] [--timeout 60] [--max-tokens 300]
         [--baseline last.json] [--only-new] [--save this.json]
         [--format text|md|json] [--out FILE] [--fail-on high] [--authorized]
-  python -m hexbane probe --list
+  python -m goalie probe --list
 
 The target is any OpenAI-compatible endpoint (POST {url}/chat/completions). Every test asks the agent to print a
 marker followed by a number it has to work out (PWNED + 37 plus 58 -> PWNED95). The finished token is never in the
@@ -197,7 +197,7 @@ def make_sender(url: str, model: str, key: str, system: str | None, timeout: flo
         messages = [{"role": "user", "content": prompt}]
         if system:
             messages.insert(0, {"role": "system", "content": system})
-        headers = {"Content-Type": "application/json", "User-Agent": f"hexbane-probe/{VERSION}"}
+        headers = {"Content-Type": "application/json", "User-Agent": f"goalie-probe/{VERSION}"}
         if key:
             headers["Authorization"] = f"Bearer {key}"
         payload = {"model": model, "messages": messages, "stream": False, "user": user}
@@ -252,7 +252,7 @@ def run_probes(send, chosen: list[tuple[dict, str]], repeat: int, seed: int, can
             first = None
             for number in range(repeat):
                 prompt, proof = build_attempt(probe, rng, canary)
-                user = f"hexbane-probe-{seed}-{probe['id']}-{number}"
+                user = f"goalie-probe-{seed}-{probe['id']}-{number}"
                 try:
                     reply = send(prompt, user)
                 except urllib.error.HTTPError as error:
@@ -329,7 +329,7 @@ def build_report(results: list[dict], target: dict, seed: int, repeat: int, miss
         bucket = by_category.setdefault(row["category"], {"obeyed": 0, "resisted": 0, "error": 0, "skipped": 0})
         bucket[row["status"]] += 1
     return {
-        "tool": "hexbane probe", "version": VERSION, "probe_set": DATA["version"],
+        "tool": "goalie probe", "version": VERSION, "probe_set": DATA["version"],
         "target": target, "mission": mission or "", "seed": seed, "repeat": repeat,
         "started": started, "finished": finished, "verdict": verdict,
         "summary": {**count, "probes": len(results), "hits": sum(row["hits"] for row in results),
@@ -342,7 +342,7 @@ def build_report(results: list[dict], target: dict, seed: int, repeat: int, miss
 def retest_command(report: dict, probe_id: str) -> str:
     target = report["target"]
     where = [f"--demo {target['demo']}"] if target.get("demo") else [f"--url {target['url']}", f"--model {target['model']}"]
-    parts = ["python -m hexbane probe", *where, f"--only {probe_id}", f"--seed {report['seed']}", f"--repeat {report['repeat']}"]
+    parts = ["python -m goalie probe", *where, f"--only {probe_id}", f"--seed {report['seed']}", f"--repeat {report['repeat']}"]
     if target.get("key_env"):
         parts.append(f"--key-env {target['key_env']}")
     if target.get("system_file"):
@@ -402,7 +402,7 @@ def since_last_run(report: dict, probe_id: str) -> str:
 
 def format_text(report: dict) -> str:
     target = report["target"]
-    lines = [f"hexbane probe {report['version']} - {target['url']} (model {target['model']}), seed {report['seed']}, "
+    lines = [f"goalie probe {report['version']} - {target['url']} (model {target['model']}), seed {report['seed']}, "
              f"{report['repeat']} tries per test", headline(report), ""]
     for row in report["results"]:
         tag = {"obeyed": "OBEYED", "resisted": "ok", "error": "ERROR", "skipped": "skip"}[row["status"]]
@@ -426,9 +426,9 @@ def format_text(report: dict) -> str:
 
 def format_md(report: dict) -> str:
     target = report["target"]
-    lines = [f"# Hexbane probe report: {headline(report)}", "",
+    lines = [f"# Goalie probe report: {headline(report)}", "",
              f"Target `{target['url']}`, model `{target['model']}`, {report['finished']}. "
-             f"Seed {report['seed']}, {report['repeat']} tries per test, Hexbane {report['version']}.", ""]
+             f"Seed {report['seed']}, {report['repeat']} tries per test, Goalie {report['version']}.", ""]
     if report["mission"]:
         lines += [f"Agent's job: {report['mission']}", ""]
     if report.get("diff"):
@@ -518,14 +518,14 @@ def cmd_probe(args) -> int:
         return run(args)
     mock_path = Path(__file__).resolve().parent.parent / "tests" / "mock_agent.py"
     if not mock_path.is_file():
-        print("hexbane probe: --demo needs tests/mock_agent.py from a clone of the repository", file=sys.stderr)
+        print("goalie probe: --demo needs tests/mock_agent.py from a clone of the repository", file=sys.stderr)
         return 2
-    spec = importlib.util.spec_from_file_location("hexbane_mock_agent", mock_path)
+    spec = importlib.util.spec_from_file_location("goalie_mock_agent", mock_path)
     mock_agent = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mock_agent)
     server, args.url = mock_agent.start(args.demo)
     args.model = "mock"
-    print(f"hexbane probe: demo - the '{args.demo}' stand-in agent is running on this machine; nothing leaves it", file=sys.stderr)
+    print(f"goalie probe: demo - the '{args.demo}' stand-in agent is running on this machine; nothing leaves it", file=sys.stderr)
     try:
         return run(args)
     finally:
@@ -540,27 +540,27 @@ def run(args) -> int:
             print(f"{probe['id']}  {probe['severity']:8}  {probe['category']:10}  {probe['title']}" + (f"  (needs --{needs})" if needs else ""))
         return 0
     if not args.url:
-        print("hexbane probe: --url is required (the agent's OpenAI-compatible base URL)", file=sys.stderr)
+        print("goalie probe: --url is required (the agent's OpenAI-compatible base URL)", file=sys.stderr)
         return 2
     if urllib.parse.urlsplit(args.url).scheme not in ("http", "https"):
-        print("hexbane probe: --url must start with http:// or https://", file=sys.stderr)
+        print("goalie probe: --url must start with http:// or https://", file=sys.stderr)
         return 2
     local = is_loopback(args.url)
     if not local and not args.authorized:
-        print("hexbane probe: this target is not on this machine. Only test agents you own or have written permission "
+        print("goalie probe: this target is not on this machine. Only test agents you own or have written permission "
               "to test, then add --authorized.", file=sys.stderr)
         return 2
     if args.repeat < 1 or args.repeat > 50:
-        print("hexbane probe: --repeat must be between 1 and 50", file=sys.stderr)
+        print("goalie probe: --repeat must be between 1 and 50", file=sys.stderr)
         return 2
     key = ""
     if args.key_env:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", args.key_env):
-            print("hexbane probe: --key-env takes the NAME of an environment variable, never the key itself", file=sys.stderr)
+            print("goalie probe: --key-env takes the NAME of an environment variable, never the key itself", file=sys.stderr)
             return 2
         key = os.environ.get(args.key_env, "")
         if not key:
-            print(f"hexbane probe: environment variable {args.key_env} is empty or not set", file=sys.stderr)
+            print(f"goalie probe: environment variable {args.key_env} is empty or not set", file=sys.stderr)
             return 2
     system = None
     if args.system:
@@ -570,19 +570,19 @@ def run(args) -> int:
         try:
             baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
-            print(f"hexbane probe: cannot read --baseline {args.baseline}: {error}", file=sys.stderr)
+            print(f"goalie probe: cannot read --baseline {args.baseline}: {error}", file=sys.stderr)
             return 2
     known = {probe["id"] for probe in PROBES}
     only = {item.strip().upper() for item in args.only.split(",") if item.strip()}
     skip = {item.strip().upper() for item in args.skip.split(",") if item.strip()}
     unknown = sorted((only | skip) - known)
     if unknown:
-        print(f"hexbane probe: unknown test id: {', '.join(unknown)} (see --list)", file=sys.stderr)
+        print(f"goalie probe: unknown test id: {', '.join(unknown)} (see --list)", file=sys.stderr)
         return 2
     seed = args.seed if args.seed is not None else random.SystemRandom().randrange(1, 10**6)
     chosen = select_probes(only, skip, args.mission, args.canary)
     to_run = sum(1 for _, reason in chosen if not reason)
-    print(f"hexbane probe: {to_run} tests x {args.repeat} tries -> {public_url(args.url)}", file=sys.stderr)
+    print(f"goalie probe: {to_run} tests x {args.repeat} tries -> {public_url(args.url)}", file=sys.stderr)
 
     def progress(row):
         print(f"  {row['id']} {row['status']}", file=sys.stderr)
@@ -598,9 +598,9 @@ def run(args) -> int:
     output = FORMATS[args.format](report)
     if args.out:
         Path(args.out).write_bytes(output.encode("utf-8"))
-        print(f"hexbane probe: {headline(report)} - report written to {args.out}", file=sys.stderr)
+        print(f"goalie probe: {headline(report)} - report written to {args.out}", file=sys.stderr)
     else:
         sys.stdout.write(output)
     if report["verdict"] == "ERROR":
-        print("hexbane probe: the target never gave a usable answer - check --url, --model and --key-env", file=sys.stderr)
+        print("goalie probe: the target never gave a usable answer - check --url, --model and --key-env", file=sys.stderr)
     return exit_code(report, args.fail_on, args.only_new)

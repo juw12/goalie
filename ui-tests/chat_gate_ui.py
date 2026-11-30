@@ -1,4 +1,4 @@
-"""Browser suite for the Hexbane chat gate pages (from ScopeGuard) (headless Microsoft Edge via Playwright).
+"""Browser suite for the Goalie chat gate pages (from ScopeGuard) (headless Microsoft Edge via Playwright).
 
     python ui-tests/chat_gate_ui.py            # run, write ui-tests/last-results.txt
     python ui-tests/chat_gate_ui.py --shots    # also refresh docs/screenshots/
@@ -107,8 +107,8 @@ def main():
     console_errors = []
 
     with sync_playwright() as playwright:
-        # Edge locally (Windows); plain Playwright Chromium in CI (HEXBANE_BROWSER=chromium).
-        channel = {} if os.environ.get("HEXBANE_BROWSER", "msedge") == "chromium" else {"channel": "msedge"}
+        # Edge locally (Windows); plain Playwright Chromium in CI (GOALIE_BROWSER=chromium).
+        channel = {} if os.environ.get("GOALIE_BROWSER", "msedge") == "chromium" else {"channel": "msedge"}
         browser = playwright.chromium.launch(headless=True, args=["--no-proxy-server"], **channel)
         context = browser.new_context(viewport={"width": 1400, "height": 900})
         page = context.new_page()

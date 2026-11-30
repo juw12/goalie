@@ -1,10 +1,10 @@
-"""hexbench: score any scanner on hexbane's labelled corpora.
+"""hexbench: score any scanner on goalie's labelled corpora.
 
-    python bench/run.py                                    # hexbane, in-process
+    python bench/run.py                                    # goalie, in-process
     python bench/run.py --name mytool --command "mytool scan {path}"
     python bench/run.py --name mytool --command "mytool scan {path}" --flag "regex:(?i)high|critical"
     python bench/run.py --export cases/                    # the cases as plain folders + labels.json
-    python bench/run.py --check bench/results/hexbane.json # fail if hexbane scores worse than the committed result
+    python bench/run.py --check bench/results/goalie.json # fail if goalie scores worse than the committed result
 
 Each case is one folder with the files an agent would load (an MCP config, a tool list, a skill). A scanner
 "flags" a case when it says the case is not clean. With --command, {path} is replaced by the case folder and
@@ -14,9 +14,9 @@ the case counts as flagged when:
 A malicious case that is flagged is "caught"; a benign case that is flagged is a "false alarm".
 
 Sets (scored separately, never summed into one number):
-    heldout     16 cases written after hexbane's rules were frozen and run once. The fair set.
+    heldout     16 cases written after goalie's rules were frozen and run once. The fair set.
     obfuscated  65 malicious cases: the tuning attacks rewritten with one evasion trick each.
-    tuning      31 cases hexbane's rules were written against. Not a fair set for hexbane; listed for others.
+    tuning      31 cases goalie's rules were written against. Not a fair set for goalie; listed for others.
 """
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SETS = ("heldout", "obfuscated", "tuning")
 FAIR_NOTE = {
     "heldout": "written after the rules were frozen",
-    "obfuscated": "derived from tuning attacks; hexbane's unfolding pass was built for these tricks",
-    "tuning": "hexbane was tuned on this set - not a fair score for hexbane",
+    "obfuscated": "derived from tuning attacks; goalie's unfolding pass was built for these tricks",
+    "tuning": "goalie was tuned on this set - not a fair score for goalie",
 }
 
 
@@ -86,9 +86,9 @@ def readable(case_dir: Path, case: dict) -> bool:
         return False
 
 
-def hexbane_flags(case: dict, case_dir: Path | None) -> tuple[bool, str]:
+def goalie_flags(case: dict, case_dir: Path | None) -> tuple[bool, str]:
     sys.path.insert(0, str(ROOT))
-    from hexbane.scanner import scan_files
+    from goalie.scanner import scan_files
 
     files = [(name, content.decode("utf-8")) for name, content in case["files"].items()]
     verdict = scan_files(files)["verdict"]
@@ -174,7 +174,7 @@ def check(result: dict, committed_path: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--name", default="hexbane")
+    parser.add_argument("--name", default="goalie")
     parser.add_argument("--command", help="scanner command; {path} is the case folder")
     parser.add_argument("--flag", default="exit", help="'exit' or 'regex:PATTERN'")
     parser.add_argument("--timeout", type=float, default=60)
@@ -190,10 +190,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.flag != "exit" and not args.flag.startswith("regex:"):
         parser.error("--flag must be 'exit' or 'regex:PATTERN'")
 
-    scanner = command_flags(args.command, args.flag, args.timeout) if args.command else hexbane_flags
+    scanner = command_flags(args.command, args.flag, args.timeout) if args.command else goalie_flags
     result = score(scanner, load_cases(), on_disk=bool(args.command))
     result["scanner"] = args.name
-    result["command"] = args.command or "in-process hexbane.scanner.scan_files (verdict != PASS)"
+    result["command"] = args.command or "in-process goalie.scanner.scan_files (verdict != PASS)"
     print(markdown(args.name, result))
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)

@@ -27,8 +27,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def launch_options() -> dict:
-    """Edge locally (Windows); plain Playwright Chromium in CI (HEXBANE_BROWSER=chromium)."""
-    if os.environ.get("HEXBANE_BROWSER", "msedge") == "chromium":
+    """Edge locally (Windows); plain Playwright Chromium in CI (GOALIE_BROWSER=chromium)."""
+    if os.environ.get("GOALIE_BROWSER", "msedge") == "chromium":
         return {"headless": True, "args": ["--no-proxy-server"]}
     return {"channel": "msedge", "headless": True, "args": ["--no-proxy-server"]}
 

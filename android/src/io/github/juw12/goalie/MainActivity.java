@@ -1,4 +1,4 @@
-package io.github.juw12.hexbane;
+package io.github.juw12.goalie;
 
 import android.Manifest;
 import android.app.Activity;
@@ -27,14 +27,14 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 /**
- * Hexbane for Android: one full-screen window around the live web app. The page keeps its own data
+ * Goalie for Android: one full-screen window around the live web app. The page keeps its own data
  * (the WebView's storage), works offline after the first visit (its service worker), and gets what
  * a plain WebView lacks from this class: sharing, saving files, picking files, location, and links
  * to other sites opening in the browser.
  */
 public class MainActivity extends Activity {
-    private static final String START_URL = "https://juw12.github.io/hexbane/";
-    private static final String SCOPE = "juw12.github.io/hexbane";
+    private static final String START_URL = "https://juw12.github.io/goalie/";
+    private static final String SCOPE = "juw12.github.io/goalie";
     private static final String SHELL_VERSION = "1.0.0";
     private static final int REQUEST_LOCATION = 7;
     private static final int REQUEST_FILE = 8;
@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         settings.setGeolocationEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportMultipleWindows(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " HexbaneAndroid/" + SHELL_VERSION);
+        settings.setUserAgentString(settings.getUserAgentString() + " GoalieAndroid/" + SHELL_VERSION);
         web.addJavascriptInterface(new Bridge(), "AndroidShell");
 
         web.setWebViewClient(new WebViewClient() {
@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                android.util.Log.i("HexbaneShell", "page finished: " + url);
+                android.util.Log.i("GoalieShell", "page finished: " + url);
                 view.evaluateJavascript(PAGE_SCRIPT, null);
             }
 
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
                     // Said in the phone's log, so "no connection" can be told from a page that would not load.
-                    android.util.Log.w("HexbaneShell", "the page did not load: " + error.getErrorCode() + " " + error.getDescription() + " " + request.getUrl());
+                    android.util.Log.w("GoalieShell", "the page did not load: " + error.getErrorCode() + " " + error.getDescription() + " " + request.getUrl());
                     view.loadUrl("file:///android_asset/offline.html");
                 }
             }

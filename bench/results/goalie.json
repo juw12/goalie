@@ -33,6 +33,6 @@
       "blocked": []
     }
   },
-  "scanner": "hexbane",
-  "command": "in-process hexbane.scanner.scan_files (verdict != PASS)"
+  "scanner": "goalie",
+  "command": "in-process goalie.scanner.scan_files (verdict != PASS)"
 }

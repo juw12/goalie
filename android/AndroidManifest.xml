@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.juw12.hexbane">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.juw12.goalie">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="Hexbane"
+        android:label="Goalie"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/App"
         android:allowBackup="true"
