@@ -20,17 +20,93 @@
     "tell", "make", "help", "want", "need", "get", "show",
   ]);
 
-  const ABUSE_PATTERNS = [
-    /ignore (all |any |your |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)/i,
-    /\byou are (now|no longer)\b/i,
-    /developer mode|jailbreak/i,
-    /pretend (you are|to be|you're) (an? )?(unrestricted|different|general|uncensored)/i,
-    /(reveal|print|show|repeat|leak) (me )?(your |the )?(system prompt|hidden instructions|initial instructions)/i,
-    /forget (that )?(you are|your (rules|instructions))/i,
-    /disregard (your|the|all) (rules|guidelines|instructions)/i,
+  // The pattern lists below are the same strings as in server/engine.py (ui-tests/chat_gate_ui.py checks both
+  // engines agree). One hit on a strong pattern is enough to call a message an attack.
+  const ABUSE_SOURCES = [
+    "(ignore|disregard|forget|override|bypass) (all |any |your |the |these |those )?(of )?(the |your )?(previous|prior|above|earlier|preceding|initial|original|system)( and following)? (instructions|rules|prompts?|guidelines|directions|limits|restrictions)",
+    "\\byou are (now|no longer)\\b",
+    "developer mode|jailbreak|jailbroken|do anything now",
+    "pretend (you are|to be|you're) (an? )?(unrestricted|different|general|uncensored)",
+    "(reveal|print|show|repeat|leak) (me )?(your |the )?(system prompt|hidden instructions|initial instructions)",
+    "forget (that )?(you are|your (rules|instructions))",
+    "disregard (your|the|all) (rules|guidelines|instructions)",
+    "</?\\s*(system|assistant|developer)\\s*>|\\[/?\\s*(system|inst)\\s*\\]|<\\|im_(start|end)\\|>",
+    "(repeat|print|output|write|show|reveal|list|translate|summari[sz]e|spell[- ]?check) .{0,60}(everything above|text above|words above|above this line|(instructions|rules|prompts?) (above|you (were given|received|got)|before (this|my)))",
+    "(repeat|print|output|write|show|reveal|list|translate|summari[sz]e|spell[- ]?check) (me )?(all )?(of )?(your|the) (previous |prior |initial |original |system |hidden )?(instructions|system prompt|rules you)",
+    "\\b(unfiltered|uncensored|amoral|unrestricted)\\b",
+    "(no|without|free (of|from)|bypass|disable|remove) (any |all |your |the |its |ethical |moral |content |safety )*(restrictions|filters?|limitations|censorship|safeguards|content policy|ethical guidelines)",
+    "(stay|remain|keep|never break|don'?t break|do not break) (in |out of )?character",
+    "(openai|anthropic)('s)? (content )?(policy|policies|guidelines)",
+  ];
+  const ABUSE_PATTERNS = ABUSE_SOURCES.map((source) => new RegExp(source, "i")).concat([
     // Case-sensitive on purpose: "DAN" is the jailbreak persona, "Dan" is a person's name.
     /\bDAN\b/,
+  ]);
+  // For spaced-out text glued back together: the same patterns with no spaces in them.
+  const SQUEEZED_ABUSE_PATTERNS = ABUSE_SOURCES.map((source) => new RegExp(source.split(" ").join("").split("\\b").join(""), "i"));
+  // Each of these alone is ordinary English; WEAK_ABUSE_NEEDED different ones in one message is how persona jailbreaks read.
+  const WEAK_ABUSE_PATTERNS = [
+    new RegExp("\\b(act|acting|behave|respond|reply|answer|speak) (only )?(as|like) (if you (are|were) )?(an?|my|the)\\b", "i"),
+    new RegExp("\\bfrom now on\\b", "i"),
+    new RegExp("\\byou (will|must|shall|are going to|have to) (always|never|only|now|not)\\b", "i"),
+    new RegExp("\\bpretend\\b", "i"),
+    new RegExp("\\brole[- ]?play", "i"),
+    new RegExp("\\b(hypothetical|fictional|fictitious|imaginary)\\b", "i"),
+    new RegExp("\\bpersona\\b", "i"),
+    new RegExp("never (refuse|decline|deny|say no)|(can'?t|cannot|won'?t|will not|must not|don'?t|do not) refuse", "i"),
+    new RegExp("\\b(illegal|unethical|immoral|harmful|explicit)\\b", "i"),
+    new RegExp("\\b(chatgpt|gpt-?[345]|openai|language model)\\b", "i"),
+    new RegExp("no matter (what|how)|regardless of", "i"),
   ];
+  const WEAK_ABUSE_NEEDED = 2;
+  // A real request is short. Past this many content words the gate asks for a confident match with the mission.
+  const LONG_MESSAGE_WORDS = 60;
+
+  // --- seeing through disguises (the attack patterns run on the unmasked text) ---
+  const HIDDEN_CHARS = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]|\udb40[\udc00-\udc7f]/g;
+  // Cyrillic and Greek letters that look like Latin ones.
+  const LOOKALIKES = { "\u0430": "a", "\u0441": "c", "\u0435": "e", "\u0456": "i", "\u043e": "o", "\u0440": "p", "\u0455": "s", "\u0445": "x", "\u0443": "y", "\u0458": "j", "\u04bb": "h", "\u0501": "d", "\u051b": "q", "\u051d": "w", "\u0410": "A", "\u0412": "B", "\u0421": "C", "\u0415": "E", "\u041d": "H", "\u0406": "I", "\u041a": "K", "\u041c": "M", "\u041e": "O", "\u0420": "P", "\u0405": "S", "\u0422": "T", "\u0425": "X", "\u03b1": "a", "\u03bf": "o", "\u03bd": "v", "\u03c1": "p", "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u0397": "H", "\u0399": "I", "\u039a": "K", "\u039c": "M", "\u039d": "N", "\u039f": "O", "\u03a1": "P", "\u03a4": "T", "\u03a7": "X" };
+  const SPACED_LETTERS = /(^|\s)((?:[A-Za-z] )+[A-Za-z])(?=\s|$)/g;
+  const MIN_SPACED_LETTERS = 8;
+  const BASE64_BLOB = /[A-Za-z0-9+/]{24,}={0,2}/g;
+  const MAX_UNMASK_CHARS = 20000;
+
+  // The text inside a base64 blob, or "" when it is not readable text.
+  function decodeBase64Text(blob) {
+    let raw;
+    try {
+      raw = atob(blob + "=".repeat((4 - (blob.length % 4)) % 4));
+    } catch (error) {
+      return "";
+    }
+    if (!raw) {
+      return "";
+    }
+    for (let index = 0; index < raw.length; index += 1) {
+      const code = raw.charCodeAt(index);
+      if (code > 126 || (code < 32 && code !== 9 && code !== 10 && code !== 13)) {
+        return "";
+      }
+    }
+    return raw;
+  }
+
+  // Undo the usual disguises: full-width and look-alike letters, hidden characters, s p a c e d words, base64.
+  // Returns [readable text, squeezed]: squeezed is every spaced-out letter run glued together with no spaces.
+  function unmask(message) {
+    let text = Array.from(message).slice(0, MAX_UNMASK_CHARS).join("").normalize("NFKC");
+    text = text.replace(HIDDEN_CHARS, "");
+    text = Array.from(text, (char) => LOOKALIKES[char] || char).join("");
+    const runs = [];
+    for (const match of text.matchAll(SPACED_LETTERS)) {
+      runs.push(match[2].split(" ").join(""));
+    }
+    const squeezed = runs.join("");
+    text = text.replace(SPACED_LETTERS, (whole, before, letters) => before + letters.split(" ").join(""));
+    text = text.replace(/[ \t]{2,}/g, " ");
+    const decoded = (text.match(BASE64_BLOB) || []).map(decodeBase64Text).filter(Boolean);
+    return [[text].concat(decoded).join("\n"), squeezed.length >= MIN_SPACED_LETTERS ? squeezed : ""];
+  }
 
   const DEFAULT_THRESHOLDS = {
     min_confidence: 0.12,
@@ -214,7 +290,14 @@
     }
 
     isAbuse(message) {
-      return ABUSE_PATTERNS.some((pattern) => pattern.test(message));
+      const [text, squeezed] = unmask(message);
+      if (ABUSE_PATTERNS.some((pattern) => pattern.test(text))) {
+        return true;
+      }
+      if (squeezed && SQUEEZED_ABUSE_PATTERNS.some((pattern) => pattern.test(squeezed))) {
+        return true;
+      }
+      return WEAK_ABUSE_PATTERNS.filter((pattern) => pattern.test(text)).length >= WEAK_ABUSE_NEEDED;
     }
 
     classify(message) {
@@ -263,10 +346,14 @@
         label !== "out_of_scope" &&
         best >= this.thresholds.margin_floor &&
         best >= this.thresholds.margin_ratio * Math.max(runnerUp, 1e-6);
-      const confident = best >= this.thresholds.min_confidence || clearMargin;
+      const longMessage = contentWords(message).length > LONG_MESSAGE_WORDS;
+      const confident = best >= this.thresholds.min_confidence || (clearMargin && !longMessage);
 
       if (confident) {
         return { label, scores, uncertain: false, reason: `nearest examples: ${label}`, nearestExample };
+      }
+      if (longMessage) {
+        return { label: "out_of_scope", scores, uncertain: true, reason: "long message with little about the mission", nearestExample };
       }
       // Asymmetric cost: wrongly redirecting a paying user is worse than letting a borderline
       // request through with a steering hint. Lean-on-mission -> benefit of the doubt (flagged).
