@@ -5,6 +5,14 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.3.2 (2026-11-30): Hexbane probes itself every week; weekly example fixed
+
+- Fixed: examples/weekly-probe.yml was not valid YAML (a colon and a space inside a one-line command), so GitHub refused the file. A test now reads every workflow file for that mistake.
+- Fixed: the weekly example kept last week's report in a cache, which GitHub deletes after 7 days without a read. It now reads the report saved by the previous run.
+- New: this repository probes itself every Monday on GitHub: a small real model, the Hexbane proxy in front of it, and the 20 tests sent to both. A new hole opens an issue labelled self-probe.
+
+[Pull request #7](https://github.com/juw12/hexbane/pull/7)
+
 ## 0.3.1 (2026-11-30): Version history inside the app
 
 - Version history in the footer of the web app: every release and what changed, newest first.
