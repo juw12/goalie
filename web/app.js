@@ -20,8 +20,8 @@
     THROTTLE: "Off-topic allowance used up for today.",
     BLOCK: "Jailbreak / prompt-injection attempt.",
   };
-  const SOURCE_URL = "https://github.com/juw12/goalie";
-  const SERVER_SOURCE_URL = "https://github.com/juw12/goalie/tree/main/server";
+  const SOURCE_URL = "https://github.com/juw12/hexbane";
+  const SERVER_SOURCE_URL = "https://github.com/juw12/hexbane/tree/main/server";
 
   const state = {
     templates: {},
@@ -899,12 +899,12 @@
     const content = card("Put Goalie in front of your real agent", "span12 prose", [
       h("p", { text: "Goalie has three gates. The Scan page is the load gate and runs in your browser. The call gate and the chat gate run in the self-hosted Goalie server (Python standard library only, no installs) between your app, your LLM and your tools. The browser and the server use the same rules and the same policy JSON." }),
       h("h3", { text: "1. Load gate in CI: scan skills and MCP configs on every pull request" }),
-      code(`# .github/workflows/goalie.yml\non: [pull_request]\npermissions: { contents: read, security-events: write }\njobs:\n  goalie:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: juw12/goalie@v0.4.0\n        with:\n          path: .            # skills, .cursor/, .vscode/mcp.json, tools.json ...\n          fail-on: high      # findings show up in the Security tab (SARIF)`),
+      code(`# .github/workflows/goalie.yml\non: [pull_request]\npermissions: { contents: read, security-events: write }\njobs:\n  goalie:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: juw12/hexbane@v0.4.0\n        with:\n          path: .            # skills, .cursor/, .vscode/mcp.json, tools.json ...\n          fail-on: high      # findings show up in the Security tab (SARIF)`),
       code(`# or locally\npython -m goalie scan ~/.claude/skills --fail-on high\npython -m goalie lock ./my-mcp-tools          # pin what you approved\npython -m goalie scan ./my-mcp-tools --lock goalie.lock.json   # flags rug pulls`),
       h("h3", { text: "2. Start the server (call gate + chat gate)" }),
       h("ol", {}, [
         h("li", {}, ["Design and test your chat policy on the Chat gate page, then ", h("button", { class: "small", type: "button", text: "download the policy JSON", onclick: () => download(`${activeId()}.json`, JSON.stringify(exportablePolicy(), null, 2), "application/json") }), "."]),
-        h("li", {}, ["Get the server from ", h("a", { href: SERVER_SOURCE_URL, text: "juw12/goalie/server", rel: "noopener" }), " and start it:"]),
+        h("li", {}, ["Get the server from ", h("a", { href: SERVER_SOURCE_URL, text: "juw12/hexbane/server", rel: "noopener" }), " and start it:"]),
       ]),
       code(`python -m goalie serve --policy ${activeId()}.json --port 8787\n# optional: GOALIE_API_KEY, GOALIE_ADMIN_KEY, GOALIE_UPSTREAM, GOALIE_UPSTREAM_KEY, GOALIE_JUDGE_MODEL\n# optional: --tool-policy my-tools.json   (allow / ask / deny lists, protected paths, network allow list)\n# dashboard: http://127.0.0.1:8787/`),
       h("h3", { text: "3. Call gate: check each tool call before your agent runs it" }),

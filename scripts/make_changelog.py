@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 VERSIONS = ROOT / "web" / "versions.json"
 CHANGELOG = ROOT / "CHANGELOG.md"
-REPO_URL = "https://github.com/juw12/goalie"
+REPO_URL = "https://github.com/juw12/hexbane"
 
 
 def render() -> str:

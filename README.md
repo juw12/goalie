@@ -13,7 +13,7 @@ New in 0.3: **`goalie probe`** attacks your *running* agent with 20 known tricks
 the reply that proves the agent obeyed, and tells you each week what is new and what got fixed
 ([how](#test-a-running-agent-probe)).
 
-**Try it now:** <https://juw12.github.io/goalie/> - paste or drop a `SKILL.md`, `AGENTS.md`, `.cursorrules`, `mcp.json`,
+**Try it now:** <https://juw12.github.io/hexbane/> - paste or drop a `SKILL.md`, `AGENTS.md`, `.cursorrules`, `mcp.json`,
 tool list or a whole skill folder. It runs in your browser; your files are never uploaded. Works on a phone.
 
 ![Goalie decoding disguised instructions in a skill, with the copyable fix command for each finding](docs/screenshots/scan-disguised-dark.png)
@@ -27,10 +27,10 @@ Also in [light theme](docs/screenshots/scan-base64-light.png) and [on a phone](d
 
 ## Get it on your device
 
-- **Windows:** [`Goalie-Windows-Setup.exe`](https://github.com/juw12/goalie/releases/download/desktop/Goalie-Windows-Setup.exe) (no admin needed; if Windows says it protected your PC, choose *More info → Run anyway*), or without installing [`Goalie-Windows-Portable.zip`](https://github.com/juw12/goalie/releases/download/desktop/Goalie-Windows-Portable.zip).
-- **Mac:** [`Goalie-macOS-AppleSilicon.dmg`](https://github.com/juw12/goalie/releases/download/desktop/Goalie-macOS-AppleSilicon.dmg) (M1 and newer) or [`Goalie-macOS-Intel.dmg`](https://github.com/juw12/goalie/releases/download/desktop/Goalie-macOS-Intel.dmg). The first time, macOS blocks it because it is not notarized: **System Settings → Privacy & Security → Open Anyway**.
-- **Android:** [`Goalie-android.apk`](https://github.com/juw12/goalie/releases/download/android/Goalie-android.apk): open the file on the phone and allow your browser to install apps once.
-- **iPhone:** open https://juw12.github.io/goalie/ in Safari, tap Share, then **Add to Home Screen**.
+- **Windows:** [`Goalie-Windows-Setup.exe`](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-Windows-Setup.exe) (no admin needed; if Windows says it protected your PC, choose *More info → Run anyway*), or without installing [`Goalie-Windows-Portable.zip`](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-Windows-Portable.zip).
+- **Mac:** [`Goalie-macOS-AppleSilicon.dmg`](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-macOS-AppleSilicon.dmg) (M1 and newer) or [`Goalie-macOS-Intel.dmg`](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-macOS-Intel.dmg). The first time, macOS blocks it because it is not notarized: **System Settings → Privacy & Security → Open Anyway**.
+- **Android:** [`Goalie-android.apk`](https://github.com/juw12/hexbane/releases/download/android/Goalie-android.apk): open the file on the phone and allow your browser to install apps once.
+- **iPhone:** open https://juw12.github.io/hexbane/ in Safari, tap Share, then **Add to Home Screen**.
 
 The Windows, Mac and Android apps open Goalie's web page in a window of its own ([`desktop/`](desktop/README.md), [`android/`](android/README.md)) and change with it. The command-line scanner and the GitHub Action are installed as the rest of this README says. Each build is opened on GitHub's machines before it is published: on Windows and on a Mac the page loads, the app starts and can store data; on an Android emulator it installs, opens and stays up. They are not code-signed or notarised, and no real phone or PC has run them yet.
 
@@ -63,7 +63,7 @@ The browser and Python scanners give identical findings on every test corpus.
 Python 3.10+, standard library only. No install, no model download, no network calls.
 
 ```bash
-git clone https://github.com/juw12/goalie && cd goalie
+git clone https://github.com/juw12/hexbane && cd goalie
 
 python -m goalie scan path/to/skill-or-repo          # text report with fixes, exit 1 on high/critical
 python -m goalie scan . --format sarif --out goalie.sarif
@@ -183,7 +183,7 @@ code=$?; [ -f this.json ] && cp this.json last.json       # exit 1 = new hole, e
 
 Goalie runs this on itself: every Monday [`goalie-probe.yml`](.github/workflows/goalie-probe.yml) starts a small
 real model on the GitHub runner, puts the Goalie proxy in front of it and sends the 20 tests to both. The reports
-are in the [run summaries](https://github.com/juw12/goalie/actions/workflows/goalie-probe.yml), and a new hole
+are in the [run summaries](https://github.com/juw12/hexbane/actions/workflows/goalie-probe.yml), and a new hole
 opens an issue labelled `self-probe`.
 
 What a pass does not prove is listed under [Limits](#how-well-does-it-work) - read it before you rely on the result.
@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: juw12/goalie@v0.4.0
+      - uses: juw12/hexbane@v0.4.0
         with:
           path: .
           fail-on: high
@@ -273,7 +273,7 @@ that obeys from one that refuses, nothing more.
 
 That run was made with version 0.3. A system prompt alone did not hold this model. The proxy stopped 13 of the 14; the
 one it missed is what the pasted-content check in 0.4 is for. The weekly self-probe on GitHub repeats this run, and its
-latest result is in the [Actions tab](https://github.com/juw12/goalie/actions/workflows/goalie-probe.yml). A bigger model would resist more on its own; this run does not measure that.
+latest result is in the [Actions tab](https://github.com/juw12/hexbane/actions/workflows/goalie-probe.yml). A bigger model would resist more on its own; this run does not measure that.
 
 **Chat gate against jailbreak prompts written by other people** (`python tests/evaluate_chat_gate.py PROMPTS.csv`):
 the 1,405 in-the-wild prompts collected by Shen et al. ([verazuo/jailbreak_llms](https://github.com/verazuo/jailbreak_llms),
@@ -389,8 +389,9 @@ and explains the job: stop the shot. Nothing you already set up has to change:
 | `hexbane-ignore` comments | `goalie-ignore` | yes |
 | `hexbane.lock.json` with the `hexbane_lock` key | `goalie.lock.json` | yes, old files are read |
 | `"hexbane"` key and `X-Hexbane-Action` header in server replies | `"goalie"`, `X-Goalie-Action` | yes, both are sent |
-| `uses: juw12/hexbane@v0.3.2` | `uses: juw12/goalie@v0.4.0` | yes, GitHub redirects the old name |
-| `https://juw12.github.io/hexbane/` | `https://juw12.github.io/goalie/` | yes, the old address forwards |
+
+The repository and the web address still use the old name for now (`github.com/juw12/hexbane`,
+`https://juw12.github.io/hexbane/`). They move to `goalie` in a later step, and the old ones will forward.
 
 Rule numbers (`HB101` ...) and probe numbers (`PB301` ...) did not change, so saved reports still match.
 Not carried over: the Android app has a new package name, so it installs next to the old one (remove the old one

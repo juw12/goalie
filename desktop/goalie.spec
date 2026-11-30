@@ -59,6 +59,6 @@ if sys.platform == "darwin":
             "NSHighResolutionCapable": True,
             "NSRequiresAquaSystemAppearance": False,
             "LSApplicationCategoryType": "public.app-category.lifestyle",
-            "NSHumanReadableCopyright": "Open source - github.com/juw12/goalie",
+            "NSHumanReadableCopyright": "Open source - github.com/juw12/hexbane",
         },
     )

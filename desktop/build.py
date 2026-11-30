@@ -35,7 +35,7 @@ WINDOWS_VERSION_INFO = """VSVersionInfo(
       StringStruct('FileDescription', 'Goalie - Check AI agent skills, MCP servers and tools before you load them'),
       StringStruct('FileVersion', '{version}'),
       StringStruct('InternalName', 'Goalie'),
-      StringStruct('LegalCopyright', 'Open source - github.com/juw12/goalie'),
+      StringStruct('LegalCopyright', 'Open source - github.com/juw12/hexbane'),
       StringStruct('OriginalFilename', 'Goalie.exe'),
       StringStruct('ProductName', 'Goalie'),
       StringStruct('ProductVersion', '{version}')])]),

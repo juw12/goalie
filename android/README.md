@@ -1,12 +1,12 @@
 # Goalie for Android
 
-One full-screen window (Android's own WebView) around the web app (https://juw12.github.io/goalie/): the same Goalie a phone
+One full-screen window (Android's own WebView) around the web app (https://juw12.github.io/hexbane/): the same Goalie a phone
 opens in its browser, with its own icon and no address bar. `MainActivity.java` adds what a plain WebView lacks:
 Share, saving a file to Downloads, picking a file, and links to other sites opening in the browser. Because it
 loads the live web app, every change to the site reaches the installed app on its next start; only a change to
 this folder needs a new .apk.
 
-Get it: [`Goalie-android.apk`](https://github.com/juw12/goalie/releases/download/android/Goalie-android.apk). Open the file on the phone and allow "install unknown apps" for your browser once.
+Get it: [`Goalie-android.apk`](https://github.com/juw12/hexbane/releases/download/android/Goalie-android.apk). Open the file on the phone and allow "install unknown apps" for your browser once.
 
 | File | What it is |
 | --- | --- |

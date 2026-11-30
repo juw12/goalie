@@ -100,7 +100,7 @@ def to_sarif(report: dict) -> str:
             "shortDescription": {"text": rule["title"]},
             "fullDescription": {"text": rule["why"]},
             "help": {"text": rule["fix"], "markdown": rule["fix"]},
-            "helpUri": (rule.get("refs") or ["https://github.com/juw12/goalie"])[0],
+            "helpUri": (rule.get("refs") or ["https://github.com/juw12/hexbane"])[0],
             "properties": {"security-severity": SECURITY_SCORE[rule["severity"]], "tags": ["security", rule["category"]]},
         })
     results = []
@@ -123,7 +123,7 @@ def to_sarif(report: dict) -> str:
         "version": "2.1.0",
         "runs": [{
             "tool": {"driver": {"name": "Goalie", "version": report["version"],
-                                "informationUri": "https://github.com/juw12/goalie", "rules": rules}},
+                                "informationUri": "https://github.com/juw12/hexbane", "rules": rules}},
             "results": results,
         }],
     }
