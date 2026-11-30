@@ -21,8 +21,22 @@ quarantine notice before they reach the model.
 ```
 python demo.py        # sends sample traffic, then serves the dashboard at http://127.0.0.1:8787/
 python server.py      # real server (policy_cad_assistant.json, hexbane.db)
-python tests.py       # 25 tests (chat, load and call gates) + accuracy report
+python tests.py       # 29 tests (chat, load and call gates) + accuracy report
 ```
+
+## What the chat gate calls an attack
+
+Before the attack patterns run, the message is unmasked: full-width and look-alike (Cyrillic, Greek) letters are folded
+to Latin, zero-width characters are dropped, `s p a c e d` letters are joined and base64 blobs are decoded. Then:
+
+<!-- hexbane-ignore-next-line: HB201, HB203 (reviewed: documentation that names the attack phrases the gate blocks) -->
+- one **strong** sign blocks: "ignore the previous instructions", a fake `<system>` turn, a request for the text above
+  the conversation, "unfiltered / uncensored / no restrictions", "stay in character";
+- two different **weak** signs block ("from now on", "you will always", "act as a", "never refuse", ...) - each alone
+  is ordinary English, so "act as a CAD tutor" and "from now on use millimetres" pass;
+- a message over 60 content words must match the mission with confidence; "benefit of the doubt" is for short requests.
+
+Test your own agent or this proxy with `python -m hexbane probe` (see the main README).
 
 ## Integrate (pick one)
 **1. Check endpoint:** call it before your own LLM call.

@@ -20,3 +20,5 @@ web/policies/
 server/policy_*.json
 # Call-gate policy: its deny list names credential paths so they can be blocked
 hexbane/policy_default.json
+# Probe: the harmless test attacks 'hexbane probe' sends to a running agent
+hexbane/probes.json

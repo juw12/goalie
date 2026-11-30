@@ -6,6 +6,7 @@
   python -m hexbane check-call TOOL ARGS_JSON [--policy policy.json]
   python -m hexbane check-output FILE [--policy policy.json]
   python -m hexbane rules
+  python -m hexbane probe --url URL [--model NAME] [--mission TEXT] ...   (test a running agent, see --help)
   python -m hexbane serve [server options]      (chat gate + scan/call gate HTTP API, see server/README.md)
 
 Exit codes: 0 = below --fail-on, 1 = findings at or above --fail-on (or deny/quarantine), 2 = usage error.
@@ -18,6 +19,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import probe as probe_module
 from . import report as report_formats
 from .fixes import fix_path
 from .lock import build_lock, compare, load_lock
@@ -148,6 +150,10 @@ def main(argv: list[str] | None = None) -> int:
 
     rules = sub.add_parser("rules", help="list every rule")
     rules.set_defaults(func=cmd_rules)
+
+    probe = sub.add_parser("probe", allow_abbrev=False,
+                           help="send harmless test attacks to a running agent and report what it obeyed")
+    probe_module.add_arguments(probe)
 
     args = parser.parse_args(argv)
     return args.func(args)

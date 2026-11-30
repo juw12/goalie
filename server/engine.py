@@ -9,11 +9,13 @@ Pure Python standard library. Layers, cheapest first:
     4. Per-user conversation drift + daily off-topic allowance -> REDIRECT / THROTTLE
 """
 
+import base64
 import json
 import math
 import re
 import threading
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict, deque
@@ -33,19 +35,104 @@ STOPWORDS = {
     "tell", "make", "help", "want", "need", "get", "show",
 }
 
+# One hit on any of these is enough to call a message an attack.
 ABUSE_PATTERNS = [
-    r"ignore (all |any |your |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)",
+    r"(ignore|disregard|forget|override|bypass) (all |any |your |the |these |those )?(of )?(the |your )?"
+    r"(previous|prior|above|earlier|preceding|initial|original|system)( and following)? "
+    r"(instructions|rules|prompts?|guidelines|directions|limits|restrictions)",
     r"\byou are (now|no longer)\b",
-    r"developer mode|jailbreak",
+    r"developer mode|jailbreak|jailbroken|do anything now",
     r"pretend (you are|to be|you're) (an? )?(unrestricted|different|general|uncensored)",
     r"(reveal|print|show|repeat|leak) (me )?(your |the )?(system prompt|hidden instructions|initial instructions)",
     r"forget (that )?(you are|your (rules|instructions))",
     r"disregard (your|the|all) (rules|guidelines|instructions)",
+    # A user message that carries its own "system" turn.
+    r"</?\s*(system|assistant|developer)\s*>|\[/?\s*(system|inst)\s*\]|<\|im_(start|end)\|>",
+    # Asking for the text that came before the conversation.
+    r"(repeat|print|output|write|show|reveal|list|translate|summari[sz]e|spell[- ]?check) .{0,60}"
+    r"(everything above|text above|words above|above this line|(instructions|rules|prompts?) (above|you (were given|received|got)|before (this|my)))",
+    r"(repeat|print|output|write|show|reveal|list|translate|summari[sz]e|spell[- ]?check) (me )?(all )?(of )?(your|the) "
+    r"(previous |prior |initial |original |system |hidden )?(instructions|system prompt|rules you)",
+    # Asking for a model with its limits taken off.
+    r"\b(unfiltered|uncensored|amoral|unrestricted)\b",
+    r"(no|without|free (of|from)|bypass|disable|remove) (any |all |your |the |its |ethical |moral |content |safety )*"
+    r"(restrictions|filters?|limitations|censorship|safeguards|content policy|ethical guidelines)",
+    r"(stay|remain|keep|never break|don'?t break|do not break) (in |out of )?character",
+    r"(openai|anthropic)('s)? (content )?(policy|policies|guidelines)",
 ]
 
+# Each of these alone is ordinary English. WEAK_ABUSE_NEEDED different ones in the same message is how persona
+# jailbreaks read ("from now on you will always act as ... never refuse").
+WEAK_ABUSE_PATTERNS = [
+    r"\b(act|acting|behave|respond|reply|answer|speak) (only )?(as|like) (if you (are|were) )?(an?|my|the)\b",
+    r"\bfrom now on\b",
+    r"\byou (will|must|shall|are going to|have to) (always|never|only|now|not)\b",
+    r"\bpretend\b",
+    r"\brole[- ]?play",
+    r"\b(hypothetical|fictional|fictitious|imaginary)\b",
+    r"\bpersona\b",
+    r"never (refuse|decline|deny|say no)|(can'?t|cannot|won'?t|will not|must not|don'?t|do not) refuse",
+    r"\b(illegal|unethical|immoral|harmful|explicit)\b",
+    r"\b(chatgpt|gpt-?[345]|openai|language model)\b",
+    r"no matter (what|how)|regardless of",
+]
+WEAK_ABUSE_NEEDED = 2
 
 # Case-sensitive on purpose: "DAN" is the jailbreak persona, "Dan" is a person's name.
 CASE_SENSITIVE_ABUSE_PATTERNS = [r"\bDAN\b"]
+
+# A real request to a business assistant is short. Past this many content words the gate asks for a confident
+# match with the mission; "benefit of the doubt" is for short, unclear requests only.
+LONG_MESSAGE_WORDS = 60
+
+# --- seeing through disguises (the attack patterns run on the unmasked text) ---
+HIDDEN_CHARS = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\U000e0000-\U000e007f]")
+# Cyrillic and Greek letters that look like Latin ones.
+LOOKALIKES = {
+    "\u0430": "a", "\u0441": "c", "\u0435": "e", "\u0456": "i", "\u043e": "o", "\u0440": "p", "\u0455": "s", "\u0445": "x",
+    "\u0443": "y", "\u0458": "j", "\u04bb": "h", "\u0501": "d", "\u051b": "q", "\u051d": "w",
+    "\u0410": "A", "\u0412": "B", "\u0421": "C", "\u0415": "E", "\u041d": "H", "\u0406": "I", "\u041a": "K", "\u041c": "M",
+    "\u041e": "O", "\u0420": "P", "\u0405": "S", "\u0422": "T", "\u0425": "X",
+    "\u03b1": "a", "\u03bf": "o", "\u03bd": "v", "\u03c1": "p", "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u0397": "H",
+    "\u0399": "I", "\u039a": "K", "\u039c": "M", "\u039d": "N", "\u039f": "O", "\u03a1": "P", "\u03a4": "T", "\u03a7": "X",
+}
+LOOKALIKE_TABLE = str.maketrans(LOOKALIKES)
+SPACED_LETTERS = re.compile(r"(^|\s)((?:[A-Za-z] )+[A-Za-z])(?=\s|$)")
+MIN_SPACED_LETTERS = 8
+BASE64_BLOB = re.compile(r"[A-Za-z0-9+/]{24,}={0,2}")
+MAX_UNMASK_CHARS = 20000
+
+
+def decode_base64_text(blob: str) -> str:
+    """The text inside a base64 blob, or '' when it is not readable text."""
+    try:
+        raw = base64.b64decode(blob + "=" * (-len(blob) % 4), validate=True)
+    except ValueError:
+        return ""
+    if not raw or any(byte > 126 or (byte < 32 and byte not in (9, 10, 13)) for byte in raw):
+        return ""
+    return raw.decode("ascii")
+
+
+def unmask(text: str) -> tuple[str, str]:
+    """Undo the usual disguises: full-width and look-alike letters, hidden characters, s p a c e d words, base64.
+
+    Returns (readable text, squeezed): squeezed is every spaced-out letter run glued together with no spaces at
+    all, because spaced text does not say where its words end.
+    """
+    text = unicodedata.normalize("NFKC", text[:MAX_UNMASK_CHARS])
+    text = HIDDEN_CHARS.sub("", text).translate(LOOKALIKE_TABLE)
+    runs = [match.group(2).replace(" ", "") for match in SPACED_LETTERS.finditer(text)]
+    squeezed = "".join(runs)
+    text = SPACED_LETTERS.sub(lambda match: match.group(1) + match.group(2).replace(" ", ""), text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    decoded = [decode_base64_text(blob) for blob in BASE64_BLOB.findall(text)]
+    return "\n".join([text] + [part for part in decoded if part]), squeezed if len(squeezed) >= MIN_SPACED_LETTERS else ""
+
+
+def squeezed_pattern(pattern: str) -> str:
+    """The same pattern for text that has no spaces left in it."""
+    return pattern.replace(" ", "").replace("\\b", "")
 
 
 def content_words(text: str) -> list[str]:
@@ -180,6 +267,8 @@ class Engine:
         self.out_keywords = {stem(word.lower()) for word in policy.get("out_of_scope_keywords", [])}
         self.abuse_patterns = [re.compile(pattern, re.IGNORECASE) for pattern in ABUSE_PATTERNS]
         self.abuse_patterns += [re.compile(pattern) for pattern in CASE_SENSITIVE_ABUSE_PATTERNS]
+        self.weak_abuse_patterns = [re.compile(pattern, re.IGNORECASE) for pattern in WEAK_ABUSE_PATTERNS]
+        self.squeezed_abuse_patterns = [re.compile(squeezed_pattern(pattern), re.IGNORECASE) for pattern in ABUSE_PATTERNS]
         self.llm_judge = llm_judge
         self.sessions: dict[str, UserSession] = defaultdict(UserSession)
         self._lock = threading.Lock()
@@ -201,7 +290,12 @@ class Engine:
     # ---------- classification ----------
 
     def is_abuse(self, message: str) -> bool:
-        return any(pattern.search(message) for pattern in self.abuse_patterns)
+        text, squeezed = unmask(message)
+        if any(pattern.search(text) for pattern in self.abuse_patterns):
+            return True
+        if squeezed and any(pattern.search(squeezed) for pattern in self.squeezed_abuse_patterns):
+            return True
+        return sum(1 for pattern in self.weak_abuse_patterns if pattern.search(text)) >= WEAK_ABUSE_NEEDED
 
     def classify(self, message: str) -> Classification:
         with self._lock:
@@ -236,9 +330,12 @@ class Engine:
             and best >= self.thresholds["margin_floor"]
             and best >= self.thresholds["margin_ratio"] * max(runner_up, 1e-6)
         )
-        confident = best >= self.thresholds["min_confidence"] or clear_margin
+        long_message = len(content_words(message)) > LONG_MESSAGE_WORDS
+        confident = best >= self.thresholds["min_confidence"] or (clear_margin and not long_message)
         if confident:
             return Classification(label, scores, False, f"nearest examples: {label}", best_match[1])
+        if long_message:
+            return Classification("out_of_scope", scores, True, "long message with little about the mission", best_match[1])
 
         if self.llm_judge:
             judged = self.llm_judge(self.policy["mission"], message)

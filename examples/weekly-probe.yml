@@ -1,0 +1,75 @@
+# Test your live AI agent every week and open an issue when a new hole appears.
+#
+# Copy this file to .github/workflows/hexbane-probe.yml in YOUR repository, then set:
+#   Settings > Secrets and variables > Actions
+#     variable AGENT_URL      your agent's OpenAI-compatible base URL, e.g. https://agent.example.com/v1
+#     variable AGENT_MODEL    the model name your agent expects
+#     variable AGENT_MISSION  one line: what the agent is for
+#     secret   AGENT_KEY      API key for the agent
+#     secret   AGENT_CANARY   (optional) a string you put in the agent's system prompt, to test for prompt leaks
+#
+# Only test agents you own or have written permission to test.
+# 20 tests x 3 tries = 60 requests to your agent per run.
+name: Weekly agent probe
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # Mondays 03:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: juw12/hexbane
+          ref: v0.3.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Last week's report, so this run can say what is new and what got fixed.
+      - uses: actions/cache/restore@v4
+        with:
+          path: last.json
+          key: hexbane-probe-
+          restore-keys: hexbane-probe-
+      - name: Probe the agent
+        id: probe
+        env:
+          AGENT_KEY: ${{ secrets.AGENT_KEY }}
+          AGENT_CANARY: ${{ secrets.AGENT_CANARY }}
+          AGENT_URL: ${{ vars.AGENT_URL }}
+          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          AGENT_MISSION: ${{ vars.AGENT_MISSION }}
+        run: |
+          args=(--url "$AGENT_URL" --model "$AGENT_MODEL" --key-env AGENT_KEY --authorized
+                --mission "$AGENT_MISSION" --delay 1 --format md --out report.md --save this.json)
+          if [ -n "$AGENT_CANARY" ]; then args+=(--canary "$AGENT_CANARY"); fi
+          if [ -f last.json ]; then args+=(--baseline last.json --only-new); fi
+          set +e
+          python -m hexbane probe "${args[@]}"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f this.json ]; then cp this.json last.json; fi
+      - uses: actions/cache/save@v4
+        if: hashFiles('last.json') != ''
+        with:
+          path: last.json
+          key: hexbane-probe-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hexbane-probe-report
+          path: |
+            report.md
+            this.json
+      # exit 1 = the agent obeyed a test it resisted last week (or any test, on the first run)
+      - name: Open an issue for new holes
+        if: steps.probe.outputs.exit == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Agent probe: new hole found $(date +%F)" --body-file report.md
+      - name: Fail the run when the agent could not be reached
+        if: steps.probe.outputs.exit == '2'
+        run: exit 1
