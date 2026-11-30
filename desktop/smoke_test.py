@@ -22,7 +22,7 @@ import time
 
 DESKTOP = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(DESKTOP, os.pardir, "web"))  # the folder GitHub Pages serves
-LIVE_URL = "https://juw12.github.io/hexbane/"
+LIVE_URL = "https://juw12.github.io/goalie/"
 
 
 def built_app():

@@ -33,8 +33,8 @@ import java.io.OutputStream;
  * to other sites opening in the browser.
  */
 public class MainActivity extends Activity {
-    private static final String START_URL = "https://juw12.github.io/hexbane/";
-    private static final String SCOPE = "juw12.github.io/hexbane";
+    private static final String START_URL = "https://juw12.github.io/goalie/";
+    private static final String SCOPE = "juw12.github.io/goalie";
     private static final String SHELL_VERSION = "1.0.0";
     private static final int REQUEST_LOCATION = 7;
     private static final int REQUEST_FILE = 8;

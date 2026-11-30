@@ -6,7 +6,7 @@ Please do not open a public issue for a security problem in Goalie itself (for e
 skip a file, to get a tool call past the call gate, or to read data from the server without a key).
 
 Report it privately: **GitHub > Security > Report a vulnerability** on this repository
-(https://github.com/juw12/hexbane/security/advisories/new).
+(https://github.com/juw12/goalie/security/advisories/new).
 
 Say what you did, what happened and what you expected. A small file or command that shows it helps most.
 This is a one-person project with no paid support: expect a first answer within about a week. There is no bug bounty.

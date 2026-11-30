@@ -1,6 +1,6 @@
 # Goalie for Windows and Mac
 
-A small native window around the live site (https://juw12.github.io/hexbane/): Microsoft Edge WebView2 on Windows, the system
+A small native window around the live site (https://juw12.github.io/goalie/): Microsoft Edge WebView2 on Windows, the system
 WebKit on macOS, both through [pywebview](https://pywebview.flowrl.com/). The window keeps its own browser data
 (what you saved in it), so it is all still there the next time Goalie opens. Because it loads the live
 site, every push to `main` reaches the installed app on its next start; only a change to this folder needs a new build.
@@ -22,4 +22,4 @@ python desktop/smoke_test.py --built --local-site
 
 `.github/workflows/desktop.yml` does the same on Windows, an Apple-chip Mac and an Intel Mac, installs and uninstalls
 the Windows setup, and publishes the files that passed to the
-[desktop release](https://github.com/juw12/hexbane/releases/tag/desktop). The download links never change.
+[desktop release](https://github.com/juw12/goalie/releases/tag/desktop). The download links never change.

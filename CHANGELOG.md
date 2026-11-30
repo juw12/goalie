@@ -17,7 +17,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - Measured: public jailbreak prompts (Shen et al., 1,405 prompts). On the 702 never read, 22 reached the model (3%), down from 37 (5%).
 - New test: the web app is opened with the network off, in a real browser, on every pull request.
 
-[Pull request #9](https://github.com/juw12/hexbane/pull/9)
+[Pull request #9](https://github.com/juw12/goalie/pull/9)
 
 ## 0.3.2 (2026-11-30): Hexbane probes itself every week; weekly example fixed
 
@@ -25,7 +25,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - Fixed: the weekly example kept last week's report in a cache, which GitHub deletes after 7 days without a read. It now reads the report saved by the previous run.
 - New: this repository probes itself every Monday on GitHub: a small real model, the Hexbane proxy in front of it, and the 20 tests sent to both. A new hole opens an issue labelled self-probe.
 
-[Pull request #7](https://github.com/juw12/hexbane/pull/7)
+[Pull request #7](https://github.com/juw12/goalie/pull/7)
 
 ## 0.3.1 (2026-11-30): Version history inside the app
 
@@ -33,7 +33,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - CHANGELOG.md is generated from the same list by scripts/make_changelog.py.
 - A test fails when the version moves without a new entry here.
 
-[Pull request #6](https://github.com/juw12/hexbane/pull/6)
+[Pull request #6](https://github.com/juw12/goalie/pull/6)
 
 ## 0.3.0 (2026-11-30): Probe a running agent
 
@@ -42,7 +42,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - Chat gate unmasks look-alike letters, spaced letters, hidden characters and base64 before matching, in the browser and on the server.
 - SECURITY.md added.
 
-[Pull request #5](https://github.com/juw12/hexbane/pull/5)
+[Pull request #5](https://github.com/juw12/goalie/pull/5)
 
 ## 0.2.5 (2026-11-10): Base64 sample in the light theme and on a phone
 
