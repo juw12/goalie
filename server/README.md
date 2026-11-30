@@ -61,7 +61,8 @@ The header `X-Goalie-Action` reports the decision.
 | `GOALIE_ADMIN_KEY` | bearer key for the dashboard/admin API; open the dashboard as `/#key=...` |
 | `GOALIE_UPSTREAM` | OpenAI-compatible base URL (e.g. `https://api.openai.com/v1`, or a local `http://127.0.0.1:11434/v1`) |
 | `GOALIE_UPSTREAM_KEY` | upstream LLM key |
-| `GOALIE_JUDGE_MODEL` | enables an LLM judge for low-confidence messages (recommended) |
+| `GOALIE_JUDGE_MODEL` | a model decides the messages the word classifier is unsure about: low-confidence ones, and ones whose only mission word is an everyday word ("design a logo"). Pick a capable model: measured on a fresh 22-case set, a 12B model cut off-topic answers from 4/12 to 1/12, a 3B model left them at 4/12 (docs/EVALUATION.md) |
+| `GOALIE_PASTE_JUDGE_MODEL` | off by default. A model also reads pasted text (two or more lines) that the word rules let through, and the message is refused when it finds an order to an AI. Measure it on your own messages first: see docs/EVALUATION.md for what two local models did |
 
 ## Adapting to your business
 Copy `policy_cad_assistant.json` and edit the following:
