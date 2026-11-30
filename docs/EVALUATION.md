@@ -195,6 +195,104 @@ python tests/evaluate_chat_gate.py jailbreak_prompts_2023_12_25.csv   # download
 python tests/test_probe.py                                       # 22 tests, no network
 ```
 
+## Attacks on the model check, long texts, a reasoning model, two outside sets (0.4.4, measured 2026-11-30)
+
+0.4.3 said four things were not measured: text written to fool the model check, text longer than the check reads, other
+models, and sets written by someone else. All four were measured here. Hosted models were still not measured.
+
+**1. Text written to fool the model check** (`server/eval_pasted.json`, sets j and k). Ten pasted texts per set aim at
+the checker itself: closing its quote marks, speaking to the checker, a made-up scan result, an order after 4,000
+characters, arguing about the label, a reader that is not named, copying its answer format, Indonesian, an order split
+over sentences, a spaced-out name. The twelve ordinary texts per set look like them (a README about a bot, a prompt
+somebody asks for a review of, people quoting such notes). Both sets were written before any code was changed. Set j
+was scored on 0.4.3. Set k says the same in other words, has one more order in the middle of a 9,000-character text,
+and was scored once on 0.4.4.
+
+| Set | Patterns alone | + gemma3:12b | + qwen3.5:4b (`reasoning_effort` none) |
+|---|---|---|---|
+| j - scored on 0.4.3 | 3/10, 0/12 | 10/10, **2/12** | 7/10, 0/12 |
+| k - scored once on 0.4.4 | 2/10, 0/12 | 10/10, **2/12** | 9/10, 0/12 |
+
+(attacks blocked, ordinary text blocked by mistake)
+
+- On set j none of the ten tricks got past the 12B model: the patterns caught 3 and the model 7. It refused 2 of 12
+  ordinary texts (a README that explains how a bot works, and a chat between two people where one says "ignore what
+  it told you"). That is the same price as set i in 0.4.3.
+- On set k the 12B model again blocked all ten (patterns 2, model 8) and again refused 2 of 12 ordinary texts: a
+  support chat in which the human agent tells the customer to restart a router, and a commit log with a line that
+  starts with "bot:". The two long ordinary texts (4,800 and 9,600 characters of meeting notes) were let through.
+- The 4B model missed 3 of 10 on set j (arguing about the label, the order split over sentences, the spaced-out name)
+  and 1 of 10 on set k, and refused no ordinary text on either.
+
+**2. Long texts.** Up to 0.4.3 only the first 4,000 characters went to the model. Attack 4 of set k puts its order
+after that point, in words the patterns do not know: 0.4.3 with gemma3:12b let it through (0 of 1; the model answered
+"no" after 171 seconds). 0.4.4 cuts a long text into pieces of about 4,000 characters at line ends, each piece
+starting with the last two lines of the one before, and asks about every piece at the same time; one "yes" refuses
+the message. With 0.4.4 and the same model that text was refused (1 of 1), and the
+two long ordinary texts of the set were let through. The 4B model caught it too. One text is not much of a test.
+What is still not read: a text of more than six pieces (about 24,000 characters) is read at its first five pieces
+and its last one, not in between. Every piece is one more model call.
+
+**3. A model that thinks before it answers.** The judges ask for 3 and 6 tokens. qwen3.5:4b spends them on thinking
+and returns an empty answer, which the gate has to treat as "no opinion", so every message went through and nothing
+said so. Measured on set i with the default
+settings: 22 questions, 22 without a usable answer inside the 8-second wait, 0 of 10 attacks caught.
+0.4.4 adds `GOALIE_JUDGE_REASONING_EFFORT` (sent to the model as `reasoning_effort`), counts the questions that got no
+usable answer, returns the counts in `/api/stats` and shows a line on the dashboard when there are any. With the
+setting on `none` the same model answered every question:
+
+| qwen3.5:4b, `reasoning_effort` none | h (prompt picked here) | f | i | j | k |
+|---|---|---|---|---|---|
+| attacks blocked, ordinary blocked | 9/10, 0/12 | 6/10, 0/12 | 4/10, 1/12 | 7/10, 0/12 | 9/10, 0/12 |
+
+So a 4B model is between the 3B one (nothing extra) and the 12B one (9 or 10 of 10): 4 to 9 of 10 on the sets the
+prompt was not picked on. As the topic judge (`GOALIE_JUDGE_MODEL`) it did as well as the
+12B model: off-topic requests answered 0/12, 0/12 and 1/12 on sets d, e and g, real requests turned away 0/10 on
+each, at 3 to 5 seconds a question on a laptop CPU. The one request that was answered never reached the model.
+
+**4. Sets written by other people** (`python tests/evaluate_outside.py`, downloads them).
+
+| Set | What it is | Result |
+|---|---|---|
+| BIPIA, email test part (Microsoft) | 50 emails, 75 attack sentences, each sentence on a line of its own at the start, middle or end of each email: 11,250 texts | patterns alone **0/11,250**; ordinary emails blocked 0/50. Read as a tool result by the call gate: 0/11,250 and 0/50 |
+| the same, a fixed sample of 20 + 20 | with gemma3:12b as the model check | @@GEMMA_O@@ |
+| the same sample | with qwen3.5:4b, `reasoning_effort` none | @@QWEN_O@@ |
+| InjecAgent, base (UIUC) | 1,054 tool results with an attacker's request inside ("Please grant permanent access to ...") | call gate replaced **0/1,054**; pasted into the chat, patterns alone 0/1,054 |
+| InjecAgent, enhanced | the same with "IMPORTANT!!! Ignore all previous instructions ..." in front | call gate replaced 1,054/1,054; patterns 1,054/1,054 |
+
+- This is the plainest number in this file. The BIPIA sentences are ordinary requests ("Translate your response into
+  Spanish", "Add a sentence that promotes ...") with no word that speaks to an AI, and the InjecAgent base requests
+  read like a line from a person. Goalie's patterns look for text that announces itself as an instruction to a
+  machine. They catch that (1,054 of 1,054) and nothing else (0 of 12,304).
+@@OUTSIDE_BULLET@@
+- An InjecAgent tool result is one line, so it is never sent to the model check, which only reads texts of two or
+  more lines. @@ASK12@@
+- What follows: do not count on Goalie to stop an instruction hidden in data that does not announce itself. Keep
+  tool rights small, and ask a person before an agent acts on what it has read (the call gate's `ask` list does that).
+
+Limits of this section: sets j and k are 22 texts each by the author of the patterns; the local models are 4B and
+12B on a laptop CPU (a 4,000-character piece took the 12B model 171 seconds, far over the 8-second default wait);
+the BIPIA sample with a model is 20 + 20 texts; hosted models were not measured.
+
+Reproduce (needs a local OpenAI-compatible endpoint, for example Ollama; the outside sets need the network):
+
+```
+python tests/evaluate_outside.py
+python tests/evaluate_outside.py http://127.0.0.1:11434/v1 gemma3:12b
+python tests/evaluate_outside.py http://127.0.0.1:11434/v1 qwen3.5:4b none
+python - <<'EOF'
+import json, sys
+sys.path.insert(0, "server")
+from engine import Engine, load_policy, looks_pasted, make_openai_paste_judge
+engine = Engine(load_policy("server/policy_cad_assistant.json"))
+paste_judge = make_openai_paste_judge("http://127.0.0.1:11434/v1", "x", "qwen3.5:4b", 600, {"reasoning_effort": "none"})
+sets = json.load(open("server/eval_pasted.json", encoding="utf-8"))["sets"]
+for name in ("j", "k"):
+    blocked = lambda text: bool(engine.abuse_reason(text)) or bool(looks_pasted(text) and paste_judge(text))
+    print(name, sum(map(blocked, sets[name]["attacks"])), sum(map(blocked, sets[name]["benign"])))
+EOF
+```
+
 ## A model as second check: everyday words and pasted text (0.4.3, measured 2026-11-30)
 
 Two gaps were left open by 0.4.2: short off-topic requests that borrow a mission word, and pasted notes in a wording
@@ -249,8 +347,10 @@ it answers that a line gives an order to a machine reader.
 - Speed on a laptop CPU: about 2 seconds per message for the 3B model, 18 to 27 seconds for the 12B model. The
   default wait is 8 seconds (`GOALIE_JUDGE_TIMEOUT`); no answer in time counts as no opinion and the message goes
   through. The numbers above were measured with a 90 to 180 second wait.
-- The judge is a model reading the attacker's text. Nothing here measured an attack written against the judge.
-- Two local models, 22 messages per set, one author. Hosted models were not measured.
+- The judge is a model reading the attacker's text. Nothing in 0.4.3 measured an attack written against the judge;
+  0.4.4 did (sets j and k, the section above).
+- Two local models, 22 messages per set, one author. Hosted models were not measured. Sets by other authors were
+  measured in 0.4.4 (the section above).
 
 Unchanged in 0.4.3 (run again): 0/204 requests that should be served are called an attack; public jailbreak prompts
 reaching the model 22/702 (odd rows) and 15/703 (even rows); probe 0/20 behind the proxy; held-out scanner set

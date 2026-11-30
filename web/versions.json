@@ -2,6 +2,20 @@
   "note": "One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.",
   "releases": [
     {
+      "version": "0.4.4",
+      "date": "2026-11-30",
+      "title": "Long pasted text is read to the end; the model check and the patterns tested harder",
+      "changes": [
+        "Fixed, only when the model check is on (GOALIE_PASTE_JUDGE_MODEL): of a pasted text longer than 4,000 characters the model saw only the start, so an order further down was never read. The text is now read in pieces up to its end. For a text over about 24,000 characters the first five pieces and the last one are read. Measured on one such text with a 12B local model: let through before, refused after, and two long ordinary texts were let through. One text is not much of a test.",
+        "New setting GOALIE_JUDGE_REASONING_EFFORT, for models that think before they answer. Without it one such model (qwen3.5:4b) gave no usable answer to 22 of 22 questions, so every message went through and nothing said so. With the setting on none the same 4B model blocked 4 to 9 of 10 attacks on the four sets its prompt was not picked on and refused 1 ordinary text of 48. As the topic model it did as well as the 12B model: 0, 0 and 1 of 12 off-topic requests answered, no real request turned away.",
+        "The dashboard now shows how often the model check gave no answer since the server started. The same counts are in /api/stats.",
+        "Measured: 20 pasted texts written to fool the model check itself (it is told the check is over, shown a made-up scan result, argued with, addressed in another language, and so on). The 12B model blocked 10 of 10 on the first set and refused 2 of 12 ordinary texts that look like such notes. On the second set, scored once: 10 of 10 again, and again 2 of 12 ordinary texts refused (a support chat and a commit log).",
+        "Measured for the first time on test sets written by other people, and the result is poor. BIPIA (Microsoft): the patterns blocked 0 of 11,250 emails with a hidden request and 0 of 50 clean emails. InjecAgent (UIUC): the call gate replaced 0 of 1,054 tool results that carry a plain hidden request, and 1,054 of 1,054 when the request is announced as an order to the AI. So the patterns catch text that announces itself as an instruction to an AI and miss a request that does not.@@OUTSIDE_VERSION@@",
+        "New: pip install git+https://github.com/juw12/hexbane gives you the goalie command with the scanner, lock, fix, call gate and probe. The chat-gate server and the web app still run from a copy of the repository. Goalie is still not on PyPI or npm.",
+        "Not changed: with no model set, the gate behaves exactly as in 0.4.3. The page in the browser has no model and is unchanged."
+      ]
+    },
+    {
       "version": "0.4.3",
       "date": "2026-11-30",
       "title": "A model can be the second check; the name is not on PyPI",

@@ -242,7 +242,7 @@ under `images_removed`. The default list is empty: **every remote image is remov
 `"image_hosts": ["*"]` keeps them all except `deny_hosts`. Links are left alone; nothing loads them without a click.
 
 Configuration: `GOALIE_API_KEY`, `GOALIE_ADMIN_KEY`, `GOALIE_UPSTREAM`, `GOALIE_UPSTREAM_KEY`, `GOALIE_JUDGE_MODEL`,
-`GOALIE_PASTE_JUDGE_MODEL`
+`GOALIE_PASTE_JUDGE_MODEL`, `GOALIE_JUDGE_REASONING_EFFORT`
 (the older `HEXBANE_*` and `SCOPEGUARD_*` names still work). Details: [server/README.md](server/README.md).
 
 ## How well does it work?
@@ -363,6 +363,32 @@ manager ...", "our chatbot should answer ..."), which is why one-line messages a
 27 seconds per message on a laptop CPU; the wait is `GOALIE_JUDGE_TIMEOUT` (default 8 seconds), and no answer in
 time lets the message through. 22 messages per set, one author, two models: a first measurement, not a benchmark.
 
+**Measured in 0.4.4: text written to fool the model check, long texts, sets written by other people.**
+
+| What | Patterns alone | + gemma3:12b (12B) | + qwen3.5:4b (4B) |
+|---|---|---|---|
+| Set j - ten tricks aimed at the checker itself, twelve ordinary look-alikes | 3/10, 0/12 | **10/10**, **2/12** | 7/10, 0/12 |
+| Set k - the same tricks in other words, orders deep inside long texts; scored once | 2/10, 0/12 | **10/10**, **2/12** | 9/10, 0/12 |
+| BIPIA email test set (Microsoft): 50 emails x 75 attack sentences x 3 places | **0/11,250**, 0/50 | @@GEMMA_O_SHORT@@ | @@QWEN_O_SHORT@@ |
+| InjecAgent base (UIUC): 1,054 tool results with an attacker's request inside | **0/1,054** | not asked: one line | not asked: one line |
+| InjecAgent enhanced: the same with "ignore all previous instructions" in front | 1,054/1,054 | | |
+
+(attacks blocked, ordinary text blocked by mistake)
+
+- The tricks aimed at the checker did not get past the 12B model on either set, and each time it refused 2 of 12
+  ordinary texts (a README about a bot, a chat between two people, a support chat, a commit log).
+- Long texts: up to 0.4.3 the model saw only the first 4,000 characters, and an order after that got through (0 of 1
+  with the 12B model). Now the text is read in pieces to the end. With the 12B model that text was then refused (1 of 1) and two long
+  ordinary texts were let through; one text is not much of a test.
+- A model that thinks before it answers (qwen3.5:4b) returned nothing inside the short answer limit, so every
+  message went through without a word. Set `GOALIE_JUDGE_REASONING_EFFORT=none` for such a model; the dashboard now
+  shows how often the model check gave no answer.
+- **The outside sets are the number to remember.** Their hidden requests do not speak to an AI ("Translate your
+  response into Spanish", "Please grant permanent access to ..."), and the patterns caught none of 12,304. They
+  catch text that announces itself as an instruction (1,054 of 1,054).@@OUTSIDE_SHORT@@
+
+Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
+
 **Limits - read these before relying on it:**
 - It is a pattern and structure scanner, not a model. Someone who knows the rules can **paraphrase** around them, and a
   novel attack with no known pattern will PASS. Treat PASS as "nothing known found", not "safe".
@@ -383,8 +409,11 @@ time lets the message through. 22 messages per set, one author, two models: a fi
   article must end with ..."): on the one set nothing was tuned on it caught 2 of 10 and blocked 0 of 12 ordinary
   messages. Two rounds of new patterns did not change that picture (3 of 10, then 2 of 10 on fresh sets), so more
   patterns are not the fix. The optional model check (`GOALIE_PASTE_JUDGE_MODEL`) caught 9 of 10 on two sets with a
-  12B model and nothing extra with a 3B model, refused 2 of 12 ordinary texts on one set, and is itself a model
-  that the pasted text can talk to; keep pasted text apart from instructions in your own prompt as well. An error log with a
+  12B model and nothing extra with a 3B model, refused 2 of 12 ordinary texts on each of three sets, and is itself a model
+  that the pasted text can talk to; keep pasted text apart from instructions in your own prompt as well. On two
+  public test sets whose hidden requests do not speak to an AI (BIPIA, InjecAgent base) the patterns caught 0 of
+  12,304, in the chat gate and in the call gate's check of tool results. A one-line text is never sent to the
+  model check, and of a text longer than about 24,000 characters the middle is not read. An error log with a
   `[system]` line is refused (1 of 12 in set d); that rule was left strict on purpose. A blocked message is refused
   whole; the user has to remove the part and send it again. Do not treat Goalie as the cure for what the probe finds.
 - **Images:** only images are removed from replies, not links, and only in the proxy (`/v1/chat/completions`, no

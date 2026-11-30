@@ -1,5 +1,5 @@
-11/11 passed - 2026-11-30 16:24 - headless Microsoft Edge
-PASS  parity: classify  742 messages x 3 templates' engines agree (labels, uncertainty, scores)
+11/11 passed - 2026-11-30 21:18 - headless Microsoft Edge
+PASS  parity: classify  874 messages x 3 templates' engines agree (labels, uncertainty, scores)
 PASS  parity: sessions  65 sequential decisions agree (allowance, throttle, drift, cost)
 PASS  parity: learning & clustering  learned examples + 4 demand clusters identical
 PASS  ui: chat & explanation  allow / redirect / block / name-not-jailbreak / chips / explain
