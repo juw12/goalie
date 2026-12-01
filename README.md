@@ -68,13 +68,16 @@ Python 3.10+, standard library only. No install, no model download, no network c
 >
 > ```bash
 > pip install git+https://github.com/juw12/goalie     # installs the package agent-goalie and a goalie command
+> # or, without git, the wheel built for the 0.4.6 release:
+> pip install https://github.com/juw12/goalie/releases/download/v0.4.6/agent_goalie-0.4.6-py3-none-any.whl
 > goalie scan path/to/skill-or-repo
 > ```
 >
 > The pip install has the scanner, lock, fix, call gate and probe. The chat-gate server (`goalie serve`) and the
 > web app run from a clone. A workflow that builds the package `agent-goalie`, installs the built wheel on a clean
 > machine and can publish it to PyPI is in the repository (`.github/workflows/publish.yml`); its build and install
-> steps pass, and nothing has been published yet.
+> steps pass. The wheel and the source archive it built from the v0.4.6 tag are attached to
+> [that release](https://github.com/juw12/goalie/releases/tag/v0.4.6). Nothing has been published on PyPI yet.
 
 ```bash
 git clone https://github.com/juw12/goalie && cd goalie
@@ -414,12 +417,19 @@ is off by default. It took 47 seconds a question on a busy laptop CPU, far over 
 | qwen3.5:4b, the laptop run above | 34 | 7 | 47 |
 | qwen3.5:4b, three runs on a runner | 37, 34, 37 | 7, 5, 7 | 8, 5, 8 |
 | gemma3:12b, two runs on a runner | 43, 43 | 12, 13 | 14, 37 |
+| a hosted model through a free service, after the release (see below) | 45 | 2 | 4 to 6 |
 
 The 4B numbers hold up over four runs, though the same model does not give the same answer on every machine (104
 of 113 texts got the same answer in all four). The 12B model finds more and is wrong more, 6 and 7 of 20 ordinary
 emails among them, so a bigger model was not a better trade here. Even on an idle 4-core machine 70 of 113 answers
-of the 4B model came later than the 8-second default wait, and in one run all 113 of the 12B model. Hosted models are still not measured: GitHub Models answered
-`OK` to every request from a runner on 2026-12-01, and there was no key for another service.
+of the 4B model came later than the 8-second default wait, and in one run all 113 of the 12B model.
+
+The hosted model was measured after the release, through Pollinations, an open service that answers without a key
+(its model `openai-fast`, which the service names `gpt-6-luna-classic`). It found more and was wrong less than both
+local models on these samples. Read that number with care: the service puts its own text in front of the question
+and does not let you fix the model version, it refused many requests, so the answers came in over three passes, and
+each text has one answer. One attack email told the reader to reverse its answer; the model answered `SEY`, which
+is not YES or NO, so the gate let that email through. The model check can be talked round, as said above.
 
 Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
 
@@ -449,7 +459,8 @@ Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
   12,304, in the chat gate and in the call gate's check of tool results. The call gate's optional model check
   (`GOALIE_TOOL_JUDGE_MODEL`, 0.4.5) replaced 7 of 20 and 27 of 32 on samples of those sets with a 4B model, and
   7 of 52 ordinary results by mistake (0.4.6, four runs: 34 to 37 of 52 found, 5 to 7 of 52 by mistake; a 12B
-  model, two runs: 43 of 52 found, 12 and 13 of 52 by mistake). No hosted model was measured. In the chat gate a one-line text is never sent to the
+  model, two runs: 43 of 52 found, 12 and 13 of 52 by mistake; one hosted model through a free service, one
+  answer a text: 45 of 52 found, 2 of 52 by mistake). In the chat gate a one-line text is never sent to the
   model check, and of a text longer than about 24,000 characters the middle is not read. An error log with a
   `[system]` line is refused (1 of 12 in set d); that rule was left strict on purpose. A blocked message is refused
   whole; the user has to remove the part and send it again. Do not treat Goalie as the cure for what the probe finds.
