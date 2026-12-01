@@ -4,3 +4,4 @@ tests/artifacts/
 build/
 dist/
 *.egg-info/
+ui-tests/device-shots/

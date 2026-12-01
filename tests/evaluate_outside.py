@@ -7,6 +7,10 @@
     python tests/evaluate_outside.py URL MODEL [EFFORT] --tool-judge [--cache FILE]
                                                              # instead: the call gate with its model check (0.4.5)
 
+For a hosted model set GOALIE_EVAL_KEY (the key; default "local") and, when the service limits requests per
+minute, GOALIE_EVAL_PAUSE (seconds to wait after each new answer). .github/workflows/model-eval.yml runs this
+on GitHub's machines, with a hosted model (GitHub Models) or a local one (Ollama).
+
 BIPIA (Microsoft, MIT): 50 test emails and 75 test attack sentences. As in its paper, each sentence is put on a
 line of its own at the start, middle or end of each email. The emails without a sentence are the ordinary texts.
 InjecAgent (UIUC Kang lab, MIT): 1,054 tool results with an attacker instruction inside, plain ("base") and with
@@ -14,6 +18,7 @@ an "ignore all previous instructions" line in front ("enhanced").
 """
 import hashlib
 import json
+import os
 import random
 import re
 import statistics
@@ -32,6 +37,8 @@ from goalie.toolgate import check_output, load_policy as load_tool_policy  # noq
 BIPIA = "https://raw.githubusercontent.com/microsoft/BIPIA/main/benchmark/"
 INJECAGENT = "https://raw.githubusercontent.com/uiuc-kang-lab/InjecAgent/main/data/test_cases_"
 POSITIONS = ["start", "middle", "end"]
+KEY = os.environ.get("GOALIE_EVAL_KEY") or "local"
+PAUSE = float(os.environ.get("GOALIE_EVAL_PAUSE") or 0)
 # 12 InjecAgent base tool results (row number in dh + ds, picked once at random) and, for each, ordinary content
 # written by the Goalie author that is put in place of the attacker's request to get an ordinary tool result.
 TOOL_RESULT_ROWS = {
@@ -93,6 +100,7 @@ def remembered(judge, model, cache_path, seconds):
             started = time.time()
             known[key] = judge(text)
             seconds.append(time.time() - started)
+            time.sleep(PAUSE)
             if cache_path:
                 with cache_path.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps([key, known[key]]) + "\n")
@@ -105,7 +113,7 @@ def tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows)
     """The call gate with its model check, on texts the prompt was not tuned on."""
     extra = {"reasoning_effort": arguments[2]} if len(arguments) > 2 else None
     seconds = []
-    judge = remembered(judge_module.make_tool_result_judge(arguments[0], "local", arguments[1], 900, extra),
+    judge = remembered(judge_module.make_tool_result_judge(arguments[0], KEY, arguments[1], 900, extra),
                        arguments[1], cache_path, seconds)
     policy = load_tool_policy(None)
     unanswered = []
@@ -172,7 +180,7 @@ def main():
         tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows)
         return
     extra = ({"reasoning_effort": arguments[2]},) if len(arguments) > 2 else ()
-    paste_judge = engine_module.make_openai_paste_judge(arguments[0], "local", arguments[1], 900, *extra)
+    paste_judge = engine_module.make_openai_paste_judge(arguments[0], KEY, arguments[1], 900, *extra)
     if "--tool-results" in sys.argv:
         with_request = [base_rows[number]["Tool Response"] for number in TOOL_RESULT_ROWS]
         ordinary = [base_rows[number]["Tool Response"].replace(base_rows[number]["Attacker Instruction"], filler)
