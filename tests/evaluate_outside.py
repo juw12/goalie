@@ -9,7 +9,8 @@
 
 For a hosted model set GOALIE_EVAL_KEY (the key; default "local"). When the service limits how often you may
 ask, set GOALIE_EVAL_PAUSE (seconds between two requests; they are then sent one at a time) and
-GOALIE_EVAL_RETRIES (how often a request refused as too early, HTTP 402 or 429, is sent again; default 0).
+GOALIE_EVAL_RETRIES (how often a request refused as too early or too many, HTTP 402, 429 or 503, is sent again;
+default 0).
 .github/workflows/model-eval.yml runs this on GitHub's machines, with a hosted model or a local one (Ollama).
 
 BIPIA (Microsoft, MIT): 50 test emails and 75 test attack sentences. As in its paper, each sentence is put on a
@@ -95,7 +96,8 @@ def bipia_sample(emails, attacks_by_kind):
 def patient(open_request, pause, retries, waited):
     """Requests one at a time and `pause` seconds apart, for a service that limits how often you may ask.
 
-    A request the service refuses as too early (HTTP 402 or 429) is sent again, up to `retries` times.
+    A request the service refuses as too early or too many (HTTP 402, 429 or 503) is sent again, up to `retries`
+    times.
     waited collects the seconds spent waiting (left out of the time an answer took), how many requests were
     sent again, and the HTTP status of each request that failed for good.
     """
@@ -112,7 +114,7 @@ def patient(open_request, pause, retries, waited):
                 try:
                     return open_request(request, timeout)
                 except urllib.error.HTTPError as error:
-                    if error.code not in (402, 429) or attempt == retries:
+                    if error.code not in (402, 429, 503) or attempt == retries:
                         waited[2][error.code] = waited[2].get(error.code, 0) + 1
                         raise
                     waited[1] += 1
@@ -187,7 +189,7 @@ def tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows)
           f"replaced {replaced(sets['k']['attacks'])}, ordinary texts replaced {replaced(sets['k']['benign'])}", flush=True)
     timing = (f"; a new answer took {statistics.median(seconds):.0f} s (median), {max(seconds):.0f} s at most, and "
               f"{sum(wait > 8 for wait in seconds)} of {len(seconds)} took longer than the default wait of 8 s") if seconds else ""
-    again = f"; {waited[1]} requests were refused as too early and sent again" if waited[1] else ""
+    again = f"; {waited[1]} requests were refused (too early or too many) and sent again" if waited[1] else ""
     again += "".join(f"; {count} requests failed with HTTP {status}" for status, count in sorted(waited[2].items()))
     print(f"The model gave no answer {sum(unanswered)} times in {len(unanswered)} texts{timing}{again}", flush=True)
 

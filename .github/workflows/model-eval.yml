@@ -33,7 +33,7 @@ on:
         description: hosted only - seconds between two requests (they are sent one at a time)
         default: "5"
       retries:
-        description: hosted only - how often a request refused as too early (HTTP 402 or 429) is sent again
+        description: hosted only - how often a request refused as too early or too many (HTTP 402, 429, 503) is sent again
         default: "0"
       resume:
         description: Number of an earlier run of this workflow whose answers to reuse (empty for a fresh run)
