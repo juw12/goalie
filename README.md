@@ -219,7 +219,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: juw12/goalie@v0.4.0
+      - uses: juw12/goalie@v0.4.6
         with:
           path: .
           fail-on: high
