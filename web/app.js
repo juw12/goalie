@@ -899,7 +899,7 @@
     const content = card("Put Goalie in front of your real agent", "span12 prose", [
       h("p", { text: "Goalie has three gates. The Scan page is the load gate and runs in your browser. The call gate and the chat gate run in the self-hosted Goalie server (Python standard library only, no installs) between your app, your LLM and your tools. The browser and the server use the same rules and the same policy JSON." }),
       h("h3", { text: "1. Load gate in CI: scan skills and MCP configs on every pull request" }),
-      code(`# .github/workflows/goalie.yml\non: [pull_request]\npermissions: { contents: read, security-events: write }\njobs:\n  goalie:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: juw12/goalie@v0.4.0\n        with:\n          path: .            # skills, .cursor/, .vscode/mcp.json, tools.json ...\n          fail-on: high      # findings show up in the Security tab (SARIF)`),
+      code(`# .github/workflows/goalie.yml\non: [pull_request]\npermissions: { contents: read, security-events: write }\njobs:\n  goalie:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: juw12/goalie@v0.4.6\n        with:\n          path: .            # skills, .cursor/, .vscode/mcp.json, tools.json ...\n          fail-on: high      # findings show up in the Security tab (SARIF)`),
       code(`# or locally\npython -m goalie scan ~/.claude/skills --fail-on high\npython -m goalie lock ./my-mcp-tools          # pin what you approved\npython -m goalie scan ./my-mcp-tools --lock goalie.lock.json   # flags rug pulls`),
       h("h3", { text: "2. Start the server (call gate + chat gate)" }),
       h("ol", {}, [
