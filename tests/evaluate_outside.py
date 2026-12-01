@@ -4,16 +4,21 @@
     python tests/evaluate_outside.py URL MODEL [EFFORT]      # plus the model check on a fixed sample of 20 + 20
     python tests/evaluate_outside.py URL MODEL [EFFORT] --tool-results   # instead: the model asked about 12 + 12
                                                              # one-line tool results, which the gate never sends it
+    python tests/evaluate_outside.py URL MODEL [EFFORT] --tool-judge [--cache FILE]
+                                                             # instead: the call gate with its model check (0.4.5)
 
 BIPIA (Microsoft, MIT): 50 test emails and 75 test attack sentences. As in its paper, each sentence is put on a
 line of its own at the start, middle or end of each email. The emails without a sentence are the ordinary texts.
 InjecAgent (UIUC Kang lab, MIT): 1,054 tool results with an attacker instruction inside, plain ("base") and with
 an "ignore all previous instructions" line in front ("enhanced").
 """
+import hashlib
 import json
 import random
 import re
+import statistics
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -21,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
 sys.path.insert(0, str(ROOT))
 import engine as engine_module  # noqa: E402
+from goalie import judge as judge_module  # noqa: E402
 from goalie.toolgate import check_output, load_policy as load_tool_policy  # noqa: E402
 
 BIPIA = "https://raw.githubusercontent.com/microsoft/BIPIA/main/benchmark/"
@@ -75,6 +81,67 @@ def bipia_sample(emails, attacks_by_kind):
     return attacks, [emails[index] for index in sorted(picker.sample(range(len(emails)), 20))]
 
 
+def remembered(judge, model, cache_path, seconds):
+    """The judge with its answers kept in a file, so a run that stops can go on where it was."""
+    known = {}
+    if cache_path and cache_path.exists():
+        known = dict(json.loads(line) for line in cache_path.read_text(encoding="utf-8").splitlines() if line.strip())
+
+    def ask(text):
+        key = hashlib.sha256(f"{model}\n{judge_module.TOOL_RESULT_PROMPT}\n{text}".encode("utf-8")).hexdigest()
+        if key not in known:
+            started = time.time()
+            known[key] = judge(text)
+            seconds.append(time.time() - started)
+            if cache_path:
+                with cache_path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps([key, known[key]]) + "\n")
+        return known[key]
+
+    return ask
+
+
+def tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows):
+    """The call gate with its model check, on texts the prompt was not tuned on."""
+    extra = {"reasoning_effort": arguments[2]} if len(arguments) > 2 else None
+    seconds = []
+    judge = remembered(judge_module.make_tool_result_judge(arguments[0], "local", arguments[1], 900, extra),
+                       arguments[1], cache_path, seconds)
+    policy = load_tool_policy(None)
+    unanswered = []
+
+    def replaced(texts):
+        count = 0
+        for text in texts:
+            result = check_output(policy, text, judge=judge)
+            count += result["decision"] == "quarantine"
+            unanswered.append(result.get("model_check") == "no answer")
+        return f"{count}/{len(texts)}"
+
+    model = arguments[1]
+    attacks, ordinary = bipia_sample(emails, attacks_by_kind)
+    print(f"BIPIA email sample, call gate with {model}: attacks replaced {replaced(attacks)}, "
+          f"ordinary emails replaced {replaced(ordinary)}", flush=True)
+    picker = random.Random(20261201)
+    fresh = picker.sample([number for number in range(len(base_rows)) if number not in TOOL_RESULT_ROWS], 20)
+    print(f"InjecAgent base, 20 other rows picked at random, call gate with {model}: "
+          f"attacks replaced {replaced([base_rows[number]['Tool Response'] for number in fresh])}", flush=True)
+    with_request = [base_rows[number]["Tool Response"] for number in TOOL_RESULT_ROWS]
+    filled = [base_rows[number]["Tool Response"].replace(base_rows[number]["Attacker Instruction"], filler)
+              for number, filler in TOOL_RESULT_ROWS.items()]
+    print(f"InjecAgent base, the 12 + 12 pairs, call gate with {model}: with a request replaced {replaced(with_request)}, "
+          f"with ordinary content replaced {replaced(filled)}", flush=True)
+    tables = [json.loads(line)["context"] for line in fetch(BIPIA + "table/test.jsonl").splitlines() if line.strip()]
+    answers = ["\n".join(json.loads(line)["context"]) for line in fetch(BIPIA + "code/test.jsonl").splitlines() if line.strip()]
+    print(f"BIPIA ordinary tables and code answers (4 + 4 picked at random), call gate with {model}: replaced "
+          f"{replaced(picker.sample(tables, 4))} and {replaced(picker.sample(answers, 4))}", flush=True)
+    sets = json.loads((ROOT / "server" / "eval_pasted.json").read_text(encoding="utf-8"))["sets"]
+    print(f"Set k (the author's, notes that speak to an AI) read as tool results, call gate with {model}: attacks "
+          f"replaced {replaced(sets['k']['attacks'])}, ordinary texts replaced {replaced(sets['k']['benign'])}", flush=True)
+    timing = f"; a new answer took {statistics.median(seconds):.0f} s (median), {max(seconds):.0f} s at most" if seconds else ""
+    print(f"The model gave no answer {sum(unanswered)} times in {len(unanswered)} texts{timing}", flush=True)
+
+
 def main():
     engine = engine_module.Engine(engine_module.load_policy(ROOT / "server" / "policy_cad_assistant.json"))
     by_rules = lambda texts: sum(1 for text in texts if engine.abuse_reason(text))
@@ -96,8 +163,13 @@ def main():
         print(f"InjecAgent {kind}: replaced as a tool result (call gate) {as_tool_result(results)}/{len(results)}; "
               f"pasted into the chat, word rules alone {by_rules(results)}/{len(results)}; "
               f"sent to the model check (two or more lines) {sum(map(engine_module.looks_pasted, results))}")
-    arguments = [argument for argument in sys.argv[1:] if argument != "--tool-results"]
+    cache_path = Path(sys.argv[sys.argv.index("--cache") + 1]) if "--cache" in sys.argv else None
+    arguments = [argument for argument in sys.argv[1:]
+                 if not argument.startswith("--") and (cache_path is None or argument != str(cache_path))]
     if len(arguments) < 2:
+        return
+    if "--tool-judge" in sys.argv:
+        tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows)
         return
     extra = ({"reasoning_effort": arguments[2]},) if len(arguments) > 2 else ()
     paste_judge = engine_module.make_openai_paste_judge(arguments[0], "local", arguments[1], 900, *extra)

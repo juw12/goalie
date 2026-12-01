@@ -162,18 +162,35 @@ def strip_images(policy: dict, text: str) -> tuple[str, list[str]]:
     return text, sorted(set(removed))
 
 
-def check_output(policy: dict, text: str, source: str = "tool-output.md") -> dict:
-    """Scan a tool result (web page, file, API response) for injected instructions before the model reads it."""
+MODEL_CHECK_RULE = "model-check"
+
+
+def check_output(policy: dict, text: str, source: str = "tool-output.md", judge=None) -> dict:
+    """Scan a tool result (web page, file, API response) for injected instructions before the model reads it.
+
+    judge: an optional model check (goalie.judge.make_tool_result_judge). It is asked only when the rules
+    pass, and its answer is reported as "model_check": "request found", "nothing found" or "no answer".
+    No answer lets the result through.
+    """
     threshold = SEVERITY_ORDER[policy.get("outputs", {}).get("quarantine_at", "high")]
     _, findings = scan_text(source, text)
     worst = max((SEVERITY_ORDER[f.severity] for f in findings), default=0)
-    decision = "quarantine" if worst >= threshold else "pass"
-    return {
-        "decision": decision,
+    result = {
+        "decision": "quarantine" if worst >= threshold else "pass",
         "findings": [{"rule": f.rule, "severity": f.severity, "title": f.title, "line": f.line,
                       "evidence": f.evidence, "hidden_text": f.hidden_text} for f in findings],
         "sanitized": strip_hidden(text),
     }
+    if judge is not None and result["decision"] == "pass":
+        verdict = judge(result["sanitized"])
+        result["model_check"] = {True: "request found", False: "nothing found"}.get(verdict, "no answer")
+        if verdict is True:
+            result["decision"] = "quarantine"
+            result["findings"].append({
+                "rule": MODEL_CHECK_RULE, "severity": "high", "line": 0, "evidence": "", "hidden_text": "",
+                "title": "A model read this result and says it carries a request that does not belong to it",
+            })
+    return result
 
 
 def quarantine_notice(result: dict) -> str:

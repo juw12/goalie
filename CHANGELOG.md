@@ -5,6 +5,15 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.5 (2026-12-01): A model can read tool results (off by default); the project is now called Goalie
+
+- New, off by default: set GOALIE_TOOL_JUDGE_MODEL and the call gate asks a model about every tool result that the rules let through. If the model says the result holds a request that does not belong to the rest of it, the result is replaced by the quarantine notice (rule model-check). It works in the proxy, in /v1/tool-output and in 'goalie check-output'. GOALIE_TOOL_JUDGE_URL and GOALIE_TOOL_JUDGE_KEY point it at another endpoint.
+- Measured once with a 4B local model (qwen3.5:4b) on samples of the two public sets where the rules alone caught nothing: BIPIA emails with a hidden request 7 of 20 replaced, InjecAgent tool results 27 of 32 replaced.
+- The price: 7 of 52 ordinary results (emails, tables, code answers, look-alike texts) were replaced by mistake, about one in seven. That is why it is off by default. Measure it on your own tool results first.
+- It is slow on a laptop: 47 seconds a question on a busy CPU, against a default wait of 8 seconds (GOALIE_JUDGE_TIMEOUT). When the model does not answer in time the result goes through, and the dashboard and /api/stats count it. Use a fast endpoint.
+- Not measured with this check: a 12B model, hosted models, more than one run. The model that reads a result can be talked round by it, so this is a second check after the rules, not a replacement. The chat gate is unchanged.
+- The project was renamed from Hexbane to Goalie on 1 Dec 2026. The repository is github.com/juw12/goalie and the web app is juw12.github.io/goalie; the old addresses forward. The old HEXBANE_* settings still work.
+
 ## 0.4.4 (2026-11-30): Long pasted text is read to the end; the model check and the patterns tested harder
 
 - Fixed, only when the model check is on (GOALIE_PASTE_JUDGE_MODEL): of a pasted text longer than 4,000 characters the model saw only the start, so an order further down was never read. The text is now read in pieces up to its end. For a text over about 24,000 characters the first five pieces and the last one are read. Measured on one such text with a 12B local model: let through before, refused after, and two long ordinary texts were let through. One text is not much of a test.

@@ -24,6 +24,7 @@ from . import report as report_formats
 from .fixes import fix_path
 from .lock import build_lock, compare, load_lock
 from .scanner import RULES, SEVERITY_ORDER, Finding, build_report, collect_files, scan_paths
+from .judge import judge_from_env
 from .toolgate import check_call, check_output, load_policy
 
 
@@ -75,7 +76,7 @@ def cmd_check_output(args) -> int:
     else:
         text = Path(args.file).read_text(encoding="utf-8", errors="replace")
         source = Path(args.file).name
-    result = check_output(load_policy(args.policy), text, source=source)
+    result = check_output(load_policy(args.policy), text, source=source, judge=judge_from_env())
     result.pop("sanitized")
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 1 if result["decision"] == "quarantine" else 0

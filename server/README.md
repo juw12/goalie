@@ -17,11 +17,17 @@ The call-gate policy is `goalie/policy_default.json` (change it with `--tool-pol
 policy denies are removed from the model's reply and tool results with injected instructions are replaced by a
 quarantine notice before they reach the model.
 
+With `GOALIE_TOOL_JUDGE_MODEL` set (off by default, new in 0.4.5) a model also reads every tool result that the
+rules let through, in the proxy and in `/v1/tool-output`. The answer comes back as `"model_check"`:
+`"request found"` (the result is replaced, rule `model-check`), `"nothing found"` or `"no answer"` (the model was
+down or too slow; the result goes through and the dashboard counts it). The same check runs in
+`python -m goalie check-output` when the variable and `GOALIE_TOOL_JUDGE_URL` (or `GOALIE_UPSTREAM`) are set.
+
 ## Chat gate: quick start
 ```
 python demo.py        # sends sample traffic, then serves the dashboard at http://127.0.0.1:8787/
 python server.py      # real server (policy_cad_assistant.json, goalie.db)
-python tests.py       # 29 tests (chat, load and call gates) + accuracy report
+python tests.py       # 45 tests (chat, load and call gates) + accuracy report
 ```
 
 ## What the chat gate calls an attack
@@ -63,7 +69,10 @@ The header `X-Goalie-Action` reports the decision.
 | `GOALIE_UPSTREAM_KEY` | upstream LLM key |
 | `GOALIE_JUDGE_MODEL` | a model decides the messages the word classifier is unsure about: low-confidence ones, and ones whose only mission word is an everyday word ("design a logo"). Pick a capable model: measured on a fresh 22-case set, a 12B model cut off-topic answers from 4/12 to 1/12, a 3B model left them at 4/12 (docs/EVALUATION.md) |
 | `GOALIE_PASTE_JUDGE_MODEL` | off by default. A model also reads pasted text (two or more lines) that the word rules let through, and the message is refused when it finds an order to an AI. Long text is read in pieces of about 4,000 characters (the first five and the last one), so an order at the end is read too. Measure it on your own messages first: see docs/EVALUATION.md for what three local models did |
-| `GOALIE_JUDGE_REASONING_EFFORT` | sent to both judge models as `reasoning_effort`. A model that thinks before it answers (qwen3.5 and the like) returns nothing inside the short answer limit unless this is set, for example to `none`; the dashboard shows how often the model check gave no answer |
+| `GOALIE_TOOL_JUDGE_MODEL` | off by default. A model also reads each tool result that the rules let through and the result is replaced when it finds a request that does not belong to the content. Every tool result becomes one more model call (a long one up to six). It also replaces some ordinary results by mistake: see docs/EVALUATION.md for what a 4B local model did |
+| `GOALIE_TOOL_JUDGE_URL`, `GOALIE_TOOL_JUDGE_KEY` | another OpenAI-compatible endpoint and key for that model (default: the upstream and its key) |
+| `GOALIE_JUDGE_TIMEOUT` | seconds to wait for a judge model (default 8). No answer in time counts as no opinion and lets the message or result through |
+| `GOALIE_JUDGE_REASONING_EFFORT` | sent to every judge model as `reasoning_effort`. A model that thinks before it answers (qwen3.5 and the like) returns nothing inside the short answer limit unless this is set, for example to `none`; the dashboard shows how often the model check gave no answer |
 
 ## Adapting to your business
 Copy `policy_cad_assistant.json` and edit the following:
