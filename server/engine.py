@@ -378,11 +378,16 @@ class Engine:
         self.paste_judge = paste_judge
         # How often each model was asked and how often it gave nothing usable (down, too slow, a reasoning model
         # cut off before its answer). No answer lets the message through, so it has to be visible: /api/stats.
-        self.judge_counts = {"topic_asked": 0, "topic_no_answer": 0, "paste_asked": 0, "paste_no_answer": 0}
+        self.judge_counts = {"topic_asked": 0, "topic_no_answer": 0, "paste_asked": 0, "paste_no_answer": 0,
+                             "tool_asked": 0, "tool_no_answer": 0}
         self._count_lock = threading.Lock()
         self.sessions: dict[str, UserSession] = defaultdict(UserSession)
         self._lock = threading.Lock()
         self.rebuild(learned_examples or [])
+
+    def count_tool_judge(self, answered: bool) -> None:
+        """The server asks the tool-result model itself (the call gate is not part of the engine)."""
+        self._count_judge("tool", answered)
 
     def _count_judge(self, kind: str, answered: bool) -> None:
         with self._count_lock:

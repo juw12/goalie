@@ -216,8 +216,8 @@ async function refresh() {
     document.getElementById("kpi-reviews").textContent =
       `reviews: ${reviews.agreed || 0} agreed, ${reviews.corrected || 0} corrected`;
     const judges = stats.judges || {};
-    const silent = (judges.topic_no_answer || 0) + (judges.paste_no_answer || 0);
-    const asked = (judges.topic_asked || 0) + (judges.paste_asked || 0);
+    const silent = (judges.topic_no_answer || 0) + (judges.paste_no_answer || 0) + (judges.tool_no_answer || 0);
+    const asked = (judges.topic_asked || 0) + (judges.paste_asked || 0) + (judges.tool_asked || 0);
     const notice = document.getElementById("judge-notice");
     notice.hidden = silent === 0;
     notice.textContent = `The model check gave no answer ${silent} of ${asked} times since the server started, ` +

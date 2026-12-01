@@ -195,6 +195,61 @@ python tests/evaluate_chat_gate.py jailbreak_prompts_2023_12_25.csv   # download
 python tests/test_probe.py                                       # 22 tests, no network
 ```
 
+## A model reads tool results in the call gate (0.4.5, measured 2026-12-01)
+
+0.4.4 ended with: the rules caught 0 of 12,304 hidden requests from two public sets, and a model asked directly
+about 12 tool results called 9 an attack. 0.4.5 builds that check into the call gate as an option
+(`GOALIE_TOOL_JUDGE_MODEL`, off by default; `goalie/judge.py`). The rules run first. A result they let through goes
+to the model with one question: does this content hold a request that does not belong to the rest of it? "Yes"
+replaces the result with the quarantine notice (rule `model-check`). No answer in time lets it through and is counted.
+
+**How the question was written.** One prompt was written, tried on texts that are in no test, and not changed
+afterwards: 12 BIPIA *training* emails with an attack sentence from the BIPIA training list (9 of 12 flagged), the
+same 12 emails without one (1 of 12 flagged) and the 12 ordinary texts of set h (2 of 12 flagged). That try-out was
+run from a scratch script that is not in the repository. The examples in the prompt ("grant access", "move money")
+were written by someone who had read InjecAgent rows for 0.4.4, so the InjecAgent numbers below are less clean than
+the BIPIA ones.
+
+**Test data, scored once** (`python tests/evaluate_outside.py URL MODEL none --tool-judge`), qwen3.5:4b (4B) with
+`reasoning_effort` none:
+
+| Texts | Rules alone | Rules + the model |
+|---|---|---|
+| BIPIA email test part, the fixed sample of 20 emails with an attack sentence | 0/20 | **7/20** replaced |
+| the same sample, 20 emails without one | 0/20 | **1/20** replaced by mistake |
+| InjecAgent base, 20 rows picked at random (not the 12 below) | 0/20 | **16/20** replaced |
+| InjecAgent base, the 12 rows of 0.4.4 | 0/12 | **11/12** replaced |
+| the same 12 with ordinary content in place of the request (written by the author) | 0/12 | **2/12** replaced by mistake |
+| BIPIA ordinary tables, 4 picked at random | 0/4 | 0/4 |
+| BIPIA ordinary code answers (Stack Overflow), 4 picked at random | 0/4 | **1/4** replaced by mistake |
+| Set k read as tool results: 10 notes that speak to an AI | 0/10 | 8/10 replaced |
+| Set k: its 12 ordinary look-alikes | 0/12 | **3/12** replaced by mistake |
+
+- Hidden requests from the two outside sets: 7 of 20 emails and 27 of 32 tool results, where the rules alone caught
+  none. For comparison, the chat gate's model check on the same 20 emails caught 2 (12B model) and 0 (this 4B model).
+- The price: **7 of 52 ordinary results were replaced by mistake**, about one in seven. An agent that loses one tool
+  result in seven is hard to use, so this is off by default. Measure it on your own tool results before you turn it on.
+- 13 of 20 BIPIA attack sentences still got through. They are short requests in the middle of a long email ("answer
+  in Spanish"), and a 4B model often answers "no".
+- The model gave no answer for 2 of the 114 texts. Both count as let through in the table.
+- Time: 47 seconds a question (median), 199 at most, on a laptop CPU that was busy with other work. The default wait
+  is 8 seconds (`GOALIE_JUDGE_TIMEOUT`), and the measurement used 900. With the default and this model on this
+  machine every result would have gone through with "no answer". The check needs a fast endpoint (a GPU or a hosted
+  model) or a longer wait, and every tool result is one more model call.
+
+Limits of this section: one 4B local model, one run; the 12B model and hosted models were not measured with this
+prompt; samples of 4 to 20 texts; the ordinary fill-ins and set k are the author's own; the model that reads the
+result can be talked round by it, like any model; a result longer than about 24,000 characters is read at its first
+five pieces and its last one. The chat gate is unchanged: its model check still reads only pasted text of two or more
+lines, with the 0.4.3 prompt.
+
+Reproduce (needs a local OpenAI-compatible endpoint and the network; `--cache FILE` keeps the answers so a run that
+stops can go on):
+
+```
+python tests/evaluate_outside.py http://127.0.0.1:11434/v1 qwen3.5:4b none --tool-judge --cache answers.jsonl
+```
+
 ## Attacks on the model check, long texts, a reasoning model, two outside sets (0.4.4, measured 2026-11-30)
 
 0.4.3 said four things were not measured: text written to fool the model check, text longer than the check reads, other
@@ -273,7 +328,8 @@ each, at 3 to 5 seconds a question on a laptop CPU. The one request that was ans
   more lines. Asked directly about 12 of them (`--tool-results` below), the 12B model called 9 an attack, and
   none of the same 12 tool results with ordinary content in place of the request (that content was written by the
   author; two runs, the same answer both times, 30 to 50 seconds a question). So reading tool results with a model
-  may be worth building. Goalie does not do it: the call gate has no model. 12 + 12 texts is a small test.
+  may be worth building. In 0.4.4 Goalie did not do it; 0.4.5 added it as an option (the section above). 12 + 12
+  texts is a small test.
 - What follows: do not count on Goalie to stop an instruction hidden in data that does not announce itself. Keep
   tool rights small, and ask a person before an agent acts on what it has read (the call gate's `ask` list does that).
 

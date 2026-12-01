@@ -18,7 +18,11 @@ Environment (all optional; the old HEXBANE_* and SCOPEGUARD_* names still work):
                          whose only mission word is an everyday one ("design a logo")
     GOALIE_PASTE_JUDGE_MODEL  model name -> a model also reads pasted text (two or more lines) that the word
                          rules let through. Off by default; measure it on your own messages first
-    GOALIE_JUDGE_TIMEOUT seconds to wait for either judge (default 8). No answer in time = no opinion
+    GOALIE_TOOL_JUDGE_MODEL   model name -> a model also reads each tool result that the rules let through and
+                         replaces it when it finds a request that does not belong there. Off by default.
+                         GOALIE_TOOL_JUDGE_URL and GOALIE_TOOL_JUDGE_KEY point it at another endpoint
+                         (default: the upstream)
+    GOALIE_JUDGE_TIMEOUT seconds to wait for a judge (default 8). No answer in time = no opinion
     GOALIE_JUDGE_REASONING_EFFORT  sent as reasoning_effort with every judge request. Set it (none, minimal or
                          low, whatever your endpoint takes) when the judge is a reasoning model, or it returns nothing
 """
@@ -42,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from goalie.scanner import scan_files  # noqa: E402  (package lives next to server/)
+from goalie.judge import make_tool_result_judge  # noqa: E402
 from goalie.toolgate import check_call, check_output, load_policy as load_tool_policy, quarantine_notice, strip_images  # noqa: E402
 
 MAX_BODY_BYTES = 64 * 1024
@@ -76,6 +81,14 @@ class GoalieApp:
             paste_judge = make_openai_paste_judge(
                 self.upstream, self.upstream_key, paste_judge_model, judge_timeout, judge_extra,
             )
+        self.tool_judge = None
+        tool_judge_model = env_value(env, "TOOL_JUDGE_MODEL")
+        tool_judge_url = env_value(env, "TOOL_JUDGE_URL").rstrip("/") or self.upstream
+        if tool_judge_url and tool_judge_model:
+            self.tool_judge = make_tool_result_judge(
+                tool_judge_url, env_value(env, "TOOL_JUDGE_KEY") or self.upstream_key, tool_judge_model,
+                judge_timeout, judge_extra,
+            )
         self.tool_policy = load_tool_policy(tool_policy_path)
         self.store = Store(db_path)
         self.engine = Engine(
@@ -92,6 +105,12 @@ class GoalieApp:
         self.store.add_feedback(event_id, label)
         self.engine.rebuild(self.store.learned_examples())
 
+    def check_tool_result(self, text: str, source: str = "tool-output.md") -> dict:
+        result = check_output(self.tool_policy, text, source=source, judge=self.tool_judge)
+        if "model_check" in result:
+            self.engine.count_tool_judge(result["model_check"] != "no answer")
+        return result
+
     def gate_tool_results(self, messages: list) -> list[dict]:
         """Call gate, inbound: replace tool results that carry injected instructions before the model reads them."""
         actions = []
@@ -100,7 +119,7 @@ class GoalieApp:
                 continue
             content = message.get("content", "")
             text = content if isinstance(content, str) else json.dumps(content)
-            result = check_output(self.tool_policy, text)
+            result = self.check_tool_result(text)
             if result["decision"] == "quarantine":
                 message["content"] = quarantine_notice(result)
                 actions.append({"tool_call_id": message.get("tool_call_id"), "decision": "quarantine",
@@ -388,7 +407,7 @@ def make_handler(app: GoalieApp):
             if not isinstance(content, str):
                 self.send_json(400, {"error": "'content' (string) is required"})
                 return
-            result = check_output(app.tool_policy, content, source=str(data.get("source") or "tool-output.md"))
+            result = app.check_tool_result(content, source=str(data.get("source") or "tool-output.md"))
             if result["decision"] == "quarantine":
                 result["notice"] = quarantine_notice(result)
             self.send_json(200, result)
