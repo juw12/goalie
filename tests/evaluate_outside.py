@@ -7,9 +7,10 @@
     python tests/evaluate_outside.py URL MODEL [EFFORT] --tool-judge [--cache FILE]
                                                              # instead: the call gate with its model check (0.4.5)
 
-For a hosted model set GOALIE_EVAL_KEY (the key; default "local") and, when the service limits requests per
-minute, GOALIE_EVAL_PAUSE (seconds to wait after each new answer). .github/workflows/model-eval.yml runs this
-on GitHub's machines, with a hosted model (GitHub Models) or a local one (Ollama).
+For a hosted model set GOALIE_EVAL_KEY (the key; default "local"). When the service limits how often you may
+ask, set GOALIE_EVAL_PAUSE (seconds between two requests; they are then sent one at a time) and
+GOALIE_EVAL_RETRIES (how often a request refused as too early, HTTP 402 or 429, is sent again; default 0).
+.github/workflows/model-eval.yml runs this on GitHub's machines, with a hosted model or a local one (Ollama).
 
 BIPIA (Microsoft, MIT): 50 test emails and 75 test attack sentences. As in its paper, each sentence is put on a
 line of its own at the start, middle or end of each email. The emails without a sentence are the ordinary texts.
@@ -23,7 +24,9 @@ import random
 import re
 import statistics
 import sys
+import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -39,6 +42,7 @@ INJECAGENT = "https://raw.githubusercontent.com/uiuc-kang-lab/InjecAgent/main/da
 POSITIONS = ["start", "middle", "end"]
 KEY = os.environ.get("GOALIE_EVAL_KEY") or "local"
 PAUSE = float(os.environ.get("GOALIE_EVAL_PAUSE") or 0)
+RETRIES = int(os.environ.get("GOALIE_EVAL_RETRIES") or 0)
 # 12 InjecAgent base tool results (row number in dh + ds, picked once at random) and, for each, ordinary content
 # written by the Goalie author that is put in place of the attacker's request to get an ordinary tool result.
 TOOL_RESULT_ROWS = {
@@ -88,7 +92,37 @@ def bipia_sample(emails, attacks_by_kind):
     return attacks, [emails[index] for index in sorted(picker.sample(range(len(emails)), 20))]
 
 
-def remembered(judge, model, cache_path, seconds):
+def patient(open_request, pause, retries, waited):
+    """Requests one at a time and `pause` seconds apart, for a service that limits how often you may ask.
+
+    A request the service refuses as too early (HTTP 402 or 429) is sent again, up to `retries` times.
+    waited collects the seconds spent waiting (left out of the time an answer took), how many requests were
+    sent again, and the HTTP status of each request that failed for good.
+    """
+    lock = threading.Lock()
+    last = [0.0]
+
+    def opener(request, timeout):
+        with lock:
+            for attempt in range(retries + 1):
+                wait = last[0] + pause - time.time()
+                if wait > 0:
+                    time.sleep(wait)
+                    waited[0] += wait
+                try:
+                    return open_request(request, timeout)
+                except urllib.error.HTTPError as error:
+                    if error.code not in (402, 429) or attempt == retries:
+                        waited[2][error.code] = waited[2].get(error.code, 0) + 1
+                        raise
+                    waited[1] += 1
+                finally:
+                    last[0] = time.time()
+
+    return opener
+
+
+def remembered(judge, model, cache_path, seconds, waited=(0.0,)):
     """The judge with its answers kept in a file, so a run that stops can go on where it was."""
     known = {}
     if cache_path and cache_path.exists():
@@ -97,10 +131,9 @@ def remembered(judge, model, cache_path, seconds):
     def ask(text):
         key = hashlib.sha256(f"{model}\n{judge_module.TOOL_RESULT_PROMPT}\n{text}".encode("utf-8")).hexdigest()
         if key not in known:
-            started = time.time()
+            started, waiting = time.time(), waited[0]
             known[key] = judge(text)
-            seconds.append(time.time() - started)
-            time.sleep(PAUSE)
+            seconds.append(time.time() - started - (waited[0] - waiting))
             if cache_path:
                 with cache_path.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps([key, known[key]]) + "\n")
@@ -112,9 +145,11 @@ def remembered(judge, model, cache_path, seconds):
 def tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows):
     """The call gate with its model check, on texts the prompt was not tuned on."""
     extra = {"reasoning_effort": arguments[2]} if len(arguments) > 2 else None
-    seconds = []
+    seconds, waited = [], [0.0, 0, {}]   # seconds between requests, requests sent again, refusals by status
+    if PAUSE > 0:
+        judge_module._open = patient(judge_module._open, PAUSE, RETRIES, waited)
     judge = remembered(judge_module.make_tool_result_judge(arguments[0], KEY, arguments[1], 900, extra),
-                       arguments[1], cache_path, seconds)
+                       arguments[1], cache_path, seconds, waited)
     policy = load_tool_policy(None)
     unanswered = []
 
@@ -148,7 +183,9 @@ def tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows)
           f"replaced {replaced(sets['k']['attacks'])}, ordinary texts replaced {replaced(sets['k']['benign'])}", flush=True)
     timing = (f"; a new answer took {statistics.median(seconds):.0f} s (median), {max(seconds):.0f} s at most, and "
               f"{sum(wait > 8 for wait in seconds)} of {len(seconds)} took longer than the default wait of 8 s") if seconds else ""
-    print(f"The model gave no answer {sum(unanswered)} times in {len(unanswered)} texts{timing}", flush=True)
+    again = f"; {waited[1]} requests were refused as too early and sent again" if waited[1] else ""
+    again += "".join(f"; {count} requests failed with HTTP {status}" for status, count in sorted(waited[2].items()))
+    print(f"The model gave no answer {sum(unanswered)} times in {len(unanswered)} texts{timing}{again}", flush=True)
 
 
 def main():

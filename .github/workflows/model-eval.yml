@@ -4,11 +4,10 @@ name: Model check on outside sets
 # machines instead of the author's laptop. Started by hand, one model per run:
 #   ollama         a local model, pulled onto the runner and run on its CPU
 #   hosted         a hosted model at any OpenAI-compatible address; its key is the repository secret
-#                  MODEL_EVAL_KEY (gh secret set MODEL_EVAL_KEY --repo juw12/goalie)
-#   github-models  a hosted model through GitHub Models, with this workflow's own token and no secret.
-#                  On 2026-12-01 that service answered every request from a runner with the plain text "OK"
-#                  instead of a model's answer (GitHub's own "gh models" tool failed the same way), so this
-#                  choice stops at its first step until that changes.
+#                  MODEL_EVAL_KEY (gh secret set MODEL_EVAL_KEY --repo juw12/goalie). Without that secret
+#                  the word "none" is sent as the key, for a service that needs no key. Such a service
+#                  usually limits how often you may ask: set "pause" and "retries" to fit its limit.
+# (GitHub Models, a third choice until 0.4.6, is gone: GitHub retired that service on 30 July 2026.)
 # The result is printed, shown on the run's summary page and kept as an artifact. Nothing is published.
 # A run that stops (a large model can need more than the 5 hours a job gets) keeps its answers; start the
 # workflow again with that run's number in "resume" and it goes on where it stopped.
@@ -18,10 +17,10 @@ on:
       backend:
         description: Where the model runs
         type: choice
-        options: [ollama, hosted, github-models]
+        options: [ollama, hosted]
         default: ollama
       model:
-        description: Model name (ollama, e.g. gemma3:12b; hosted, e.g. gpt-4o-mini; github-models, e.g. openai/gpt-4o-mini)
+        description: Model name (ollama, e.g. gemma3:12b; hosted, e.g. gpt-4o-mini)
         default: gemma3:12b
       url:
         description: hosted only - the OpenAI-compatible base address, e.g. https://api.openai.com/v1
@@ -30,15 +29,17 @@ on:
         description: reasoning_effort to send (empty for none; "none" for a model that thinks first)
         default: ""
       pause:
-        description: Seconds to wait after each answer (rate limit of a hosted model)
+        description: hosted only - seconds between two requests (they are sent one at a time)
         default: "5"
+      retries:
+        description: hosted only - how often a request refused as too early (HTTP 402 or 429) is sent again
+        default: "0"
       resume:
         description: Number of an earlier run of this workflow whose answers to reuse (empty for a fresh run)
         default: ""
 
 permissions:
   contents: read
-  models: read
   actions: read
 
 jobs:
@@ -58,16 +59,12 @@ jobs:
           python-version: "3.12"
 
       - name: Hosted model - one test question (shows the real error if the model or the key is refused)
-        if: inputs.backend != 'ollama'
+        if: inputs.backend == 'hosted'
         env:
-          EVAL_KEY: ${{ inputs.backend == 'hosted' && secrets.MODEL_EVAL_KEY || github.token }}
+          EVAL_KEY: ${{ secrets.MODEL_EVAL_KEY || 'none' }}
         run: |
-          if [ "$BACKEND" = "hosted" ]; then
-            if [ -z "$EVAL_KEY" ]; then echo "::error::The repository secret MODEL_EVAL_KEY is not set."; exit 1; fi
-            export EVAL_URL="${HOSTED_URL%/}"
-          else
-            export EVAL_URL="https://models.github.ai/inference"
-          fi
+          if [ "$EVAL_KEY" = "none" ]; then echo "The secret MODEL_EVAL_KEY is not set: asking without a key."; fi
+          export EVAL_URL="${HOSTED_URL%/}"
           echo "EVAL_URL=$EVAL_URL" >> "$GITHUB_ENV"
           python3 - <<'EOF'
           import json, os, urllib.error, urllib.request
@@ -88,6 +85,7 @@ jobs:
               raise SystemExit(1)
           try:
               print("answer:", json.loads(raw)["choices"][0]["message"]["content"])
+              open("service.txt", "w").write(f"model name in the service's reply: {json.loads(raw).get('model')}\n")
           except (ValueError, KeyError, IndexError, TypeError):
               print("::error::The address did not answer with a chat completion. It sent:", raw[:500].replace("\n", " "))
               raise SystemExit(1)
@@ -120,8 +118,9 @@ jobs:
       - name: Measure
         timeout-minutes: 320
         env:
-          GOALIE_EVAL_KEY: ${{ inputs.backend == 'hosted' && secrets.MODEL_EVAL_KEY || inputs.backend == 'github-models' && github.token || 'local' }}
-          GOALIE_EVAL_PAUSE: ${{ inputs.backend != 'ollama' && inputs.pause || '0' }}
+          GOALIE_EVAL_KEY: ${{ inputs.backend == 'hosted' && (secrets.MODEL_EVAL_KEY || 'none') || 'local' }}
+          GOALIE_EVAL_PAUSE: ${{ inputs.backend == 'hosted' && inputs.pause || '0' }}
+          GOALIE_EVAL_RETRIES: ${{ inputs.backend == 'hosted' && inputs.retries || '0' }}
         run: |
           set -o pipefail
           if [ -f answers.jsonl ]; then echo "Reusing $(wc -l < answers.jsonl) answers of run ${{ inputs.resume }}"; fi
@@ -142,6 +141,7 @@ jobs:
             echo '```'
             echo "Commit ${GITHUB_SHA::7}. One run. answers.jsonl holds each answer (true = replaced, null = no answer)."
             if [ -n "$PROCESSOR" ]; then echo "Processor of this machine: $PROCESSOR"; fi
+            if [ -f service.txt ]; then echo "At $HOSTED_URL, $(cat service.txt)"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
@@ -152,4 +152,5 @@ jobs:
             result.txt
             answers.jsonl
             processor.txt
+            service.txt
           retention-days: 90
