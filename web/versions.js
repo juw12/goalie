@@ -9,7 +9,7 @@
   if (!dialog || !list || !openButton || !closeButton) {
     return;
   }
-  const REPO_URL = "https://github.com/juw12/hexbane";
+  const REPO_URL = "https://github.com/juw12/goalie";
   let loaded = false;
 
   function element(tag, className, text) {

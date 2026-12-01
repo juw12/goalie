@@ -152,15 +152,15 @@ jobs:
           sha256sum $FILES > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cat > notes.md <<'EOF'
-          **Goalie**: check AI agent skills, MCP servers and tools before you load them. The apps open the same Goalie as https://juw12.github.io/hexbane/ in their own window.
+          **Goalie**: check AI agent skills, MCP servers and tools before you load them. The apps open the same Goalie as https://juw12.github.io/goalie/ in their own window.
 
           | Your device | Download | How to install |
           | --- | --- | --- |
-          | **Windows 10/11** | [Goalie-Windows-Setup.exe](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-Windows-Setup.exe) | Open it and press Install (no admin needed). If Windows says it protected your PC, choose **More info → Run anyway** (the app is not code-signed yet). Without installing: [Goalie-Windows-Portable.zip](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-Windows-Portable.zip). |
-          | **Mac with Apple chip (M1 and newer)** | [Goalie-macOS-AppleSilicon.dmg](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-macOS-AppleSilicon.dmg) | Open it and drag Goalie to Applications. The first time, macOS blocks it because it is not notarized: **System Settings → Privacy & Security → Open Anyway**. |
-          | **Mac with Intel chip** | [Goalie-macOS-Intel.dmg](https://github.com/juw12/hexbane/releases/download/desktop/Goalie-macOS-Intel.dmg) | Same as above. Not sure which Mac? Apple menu → About This Mac shows **Chip** (Apple) or **Processor** (Intel). |
-          | **iPhone / iPad** | [Open in Safari](https://juw12.github.io/hexbane/) | Share → **Add to Home Screen** (free, full screen, updates itself). |
-          | **Android** | [Goalie-android.apk](https://github.com/juw12/hexbane/releases/download/android/Goalie-android.apk) | Open the file on the phone and allow your browser to install apps once. |
+          | **Windows 10/11** | [Goalie-Windows-Setup.exe](https://github.com/juw12/goalie/releases/download/desktop/Goalie-Windows-Setup.exe) | Open it and press Install (no admin needed). If Windows says it protected your PC, choose **More info → Run anyway** (the app is not code-signed yet). Without installing: [Goalie-Windows-Portable.zip](https://github.com/juw12/goalie/releases/download/desktop/Goalie-Windows-Portable.zip). |
+          | **Mac with Apple chip (M1 and newer)** | [Goalie-macOS-AppleSilicon.dmg](https://github.com/juw12/goalie/releases/download/desktop/Goalie-macOS-AppleSilicon.dmg) | Open it and drag Goalie to Applications. The first time, macOS blocks it because it is not notarized: **System Settings → Privacy & Security → Open Anyway**. |
+          | **Mac with Intel chip** | [Goalie-macOS-Intel.dmg](https://github.com/juw12/goalie/releases/download/desktop/Goalie-macOS-Intel.dmg) | Same as above. Not sure which Mac? Apple menu → About This Mac shows **Chip** (Apple) or **Processor** (Intel). |
+          | **iPhone / iPad** | [Open in Safari](https://juw12.github.io/goalie/) | Share → **Add to Home Screen** (free, full screen, updates itself). |
+          | **Android** | [Goalie-android.apk](https://github.com/juw12/goalie/releases/download/android/Goalie-android.apk) | Open the file on the phone and allow your browser to install apps once. |
 
           The apps load Goalie from the web, so new versions arrive the moment they are published, with no reinstall. Checksums for this build: `SHA256SUMS.txt`.
           EOF

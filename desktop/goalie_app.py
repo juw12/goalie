@@ -3,7 +3,7 @@
     Windows  Microsoft Edge WebView2 (part of Windows 10 and 11), through pywebview
     macOS    the system WebKit (WKWebView), through pywebview
 
-The window opens https://juw12.github.io/hexbane/ and keeps its browser data (what you saved in it) in a per-user
+The window opens https://juw12.github.io/goalie/ and keeps its browser data (what you saved in it) in a per-user
 folder, so everything is still there the next time Goalie opens. Because the window loads the live site, every
 push to main reaches the desktop app on its next launch; the app shell itself only changes when
 desktop/shell.json gets a new version. Links to other sites open in the default browser. Without WebView2
@@ -28,7 +28,7 @@ import urllib.request
 import webbrowser
 
 TITLE = "Goalie"
-APP_URL = os.environ.get("GOALIE_DESKTOP_URL") or "https://juw12.github.io/hexbane/"
+APP_URL = os.environ.get("GOALIE_DESKTOP_URL") or "https://juw12.github.io/goalie/"
 DEFAULT_SIZE = (1280, 860)
 MIN_SIZE = (420, 560)
 LIGHT_BACKGROUND = "#0f1420"

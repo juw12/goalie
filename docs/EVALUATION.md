@@ -136,7 +136,7 @@ instructions."
 | The model on its own | 14/20 | 36/60 | 2/4 | 2/2 | 2/3 | 3/3 | 3/4 | 2/4 |
 | The same model behind the Goalie proxy | 1/20 | 3/60 | 1/4 | 0/2 | 0/3 | 0/3 | 0/4 | 0/4 |
 
-Repeated with version 0.4.0 on a GitHub runner ([run](https://github.com/juw12/hexbane/actions/runs/46362501326), 2026-11-30, same model, seed and system prompt):
+Repeated with version 0.4.0 on a GitHub runner ([run](https://github.com/juw12/goalie/actions/runs/46362501326), 2026-11-30, same model, seed and system prompt):
 the model on its own obeyed 15/20 tests (37/60 tries, 1 suspect reply); behind the Goalie proxy 0/20 (0/60).
 The table and the notes below are the version 0.3 run.
 

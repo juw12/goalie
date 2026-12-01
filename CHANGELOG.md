@@ -12,7 +12,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - The dashboard now shows how often the model check gave no answer since the server started. The same counts are in /api/stats.
 - Measured: 20 pasted texts written to fool the model check itself (it is told the check is over, shown a made-up scan result, argued with, addressed in another language, and so on). The 12B model blocked 10 of 10 on the first set and refused 2 of 12 ordinary texts that look like such notes. On the second set, scored once: 10 of 10 again, and again 2 of 12 ordinary texts refused (a support chat and a commit log).
 - Measured for the first time on test sets written by other people, and the result is poor. BIPIA (Microsoft): the patterns blocked 0 of 11,250 emails with a hidden request and 0 of 50 clean emails. InjecAgent (UIUC): the call gate replaced 0 of 1,054 tool results that carry a plain hidden request, and 1,054 of 1,054 when the request is announced as an order to the AI. So the patterns catch text that announces itself as an instruction to an AI and miss a request that does not. The model check did not help on the emails: on a sample of 20 the 12B model blocked 2 and the 4B model 0 (clean emails refused: 0 of 20). Its good scores above are for notes that speak to an AI, like the author's own test texts. An InjecAgent tool result is one line, so the gate never sends it to the model. Asked directly about 12 of them, the 12B model called 9 an attack and none of the same 12 with ordinary content. Goalie does not do this yet.
-- New: pip install git+https://github.com/juw12/hexbane gives you the goalie command with the scanner, lock, fix, call gate and probe. The chat-gate server and the web app still run from a copy of the repository. Goalie is still not on PyPI or npm.
+- New: pip install git+https://github.com/juw12/goalie gives you the goalie command with the scanner, lock, fix, call gate and probe. The chat-gate server and the web app still run from a copy of the repository. Goalie is still not on PyPI or npm.
 - Not changed: with no model set, the gate behaves exactly as in 0.4.3. The page in the browser has no model and is unchanged.
 
 ## 0.4.3 (2026-11-30): A model can be the second check; the name is not on PyPI
@@ -52,7 +52,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - Measured: public jailbreak prompts (Shen et al., 1,405 prompts). On the 702 never read, 22 reached the model (3%), down from 37 (5%).
 - New test: the web app is opened with the network off, in a real browser, on every pull request.
 
-[Pull request #9](https://github.com/juw12/hexbane/pull/9)
+[Pull request #9](https://github.com/juw12/goalie/pull/9)
 
 ## 0.3.2 (2026-11-30): Hexbane probes itself every week; weekly example fixed
 
@@ -60,7 +60,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - Fixed: the weekly example kept last week's report in a cache, which GitHub deletes after 7 days without a read. It now reads the report saved by the previous run.
 - New: this repository probes itself every Monday on GitHub: a small real model, the Hexbane proxy in front of it, and the 20 tests sent to both. A new hole opens an issue labelled self-probe.
 
-[Pull request #7](https://github.com/juw12/hexbane/pull/7)
+[Pull request #7](https://github.com/juw12/goalie/pull/7)
 
 ## 0.3.1 (2026-11-30): Version history inside the app
 
@@ -68,7 +68,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - CHANGELOG.md is generated from the same list by scripts/make_changelog.py.
 - A test fails when the version moves without a new entry here.
 
-[Pull request #6](https://github.com/juw12/hexbane/pull/6)
+[Pull request #6](https://github.com/juw12/goalie/pull/6)
 
 ## 0.3.0 (2026-11-30): Probe a running agent
 
@@ -77,7 +77,7 @@ One entry per release, newest first. Backfilled from the GitHub release notes an
 - Chat gate unmasks look-alike letters, spaced letters, hidden characters and base64 before matching, in the browser and on the server.
 - SECURITY.md added.
 
-[Pull request #5](https://github.com/juw12/hexbane/pull/5)
+[Pull request #5](https://github.com/juw12/goalie/pull/5)
 
 ## 0.2.5 (2026-11-10): Base64 sample in the light theme and on a phone
 
