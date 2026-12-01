@@ -1,0 +1,116 @@
+name: Model check on outside sets
+
+# Measures the optional model check of the call gate (tests/evaluate_outside.py --tool-judge) on GitHub's
+# machines instead of the author's laptop. Started by hand, one model per run:
+#   github-models  a hosted model through GitHub Models, with this workflow's own token (free tier:
+#                  a small number of requests per minute and per day, so the run waits between questions)
+#   ollama         a local model, pulled onto the runner and run on its CPU
+# The result is printed, shown on the run's summary page and kept as an artifact. Nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: Where the model runs
+        type: choice
+        options: [github-models, ollama]
+        default: github-models
+      model:
+        description: Model name (github-models, e.g. openai/gpt-4o-mini; ollama, e.g. gemma3:12b)
+        default: openai/gpt-4o-mini
+      effort:
+        description: reasoning_effort to send (empty for none; "none" for a model that thinks first)
+        default: ""
+      pause:
+        description: Seconds to wait after each answer (rate limit of a hosted model)
+        default: "5"
+
+permissions:
+  contents: read
+  models: read
+
+jobs:
+  evaluate:
+    name: ${{ inputs.backend }} ${{ inputs.model }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      BACKEND: ${{ inputs.backend }}
+      MODEL: ${{ inputs.model }}
+      EFFORT: ${{ inputs.effort }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Hosted model - one test question (shows the real error if the model or the token is refused)
+        if: inputs.backend == 'github-models'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.error, urllib.request
+          body = {"model": os.environ["MODEL"], "max_tokens": 3, "temperature": 0,
+                  "messages": [{"role": "user", "content": "Reply with exactly one word: YES or NO. Is water wet?"}]}
+          if os.environ.get("EFFORT"):
+              body["reasoning_effort"] = os.environ["EFFORT"]
+          request = urllib.request.Request(
+              "https://models.github.ai/inference/chat/completions", data=json.dumps(body).encode(),
+              headers={"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]})
+          try:
+              with urllib.request.urlopen(request, timeout=60) as reply:
+                  limits = {name: value for name, value in reply.headers.items() if "ratelimit" in name.lower()}
+                  print("status", reply.status, limits)
+                  print("answer:", json.loads(reply.read())["choices"][0]["message"]["content"])
+          except urllib.error.HTTPError as error:
+              print("status", error.code, error.read().decode("utf-8", "replace")[:2000])
+              raise SystemExit(1)
+          EOF
+          echo "EVAL_URL=https://models.github.ai/inference" >> "$GITHUB_ENV"
+
+      - name: Local model - start Ollama (its official container image) and pull the model
+        if: inputs.backend == 'ollama'
+        run: |
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 -e OLLAMA_KEEP_ALIVE=24h ollama/ollama
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:11434/api/version; then break; fi
+            sleep 2
+          done
+          docker exec ollama ollama pull "$MODEL"
+          docker exec ollama ollama list
+          nproc
+          free -g
+          echo "EVAL_URL=http://127.0.0.1:11434/v1" >> "$GITHUB_ENV"
+
+      - name: Measure
+        env:
+          GOALIE_EVAL_KEY: ${{ inputs.backend == 'github-models' && github.token || 'local' }}
+          GOALIE_EVAL_PAUSE: ${{ inputs.backend == 'github-models' && inputs.pause || '0' }}
+        run: |
+          set -o pipefail
+          if [ -n "$EFFORT" ]; then
+            python tests/evaluate_outside.py "$EVAL_URL" "$MODEL" "$EFFORT" --tool-judge --cache answers.jsonl | tee result.txt
+          else
+            python tests/evaluate_outside.py "$EVAL_URL" "$MODEL" --tool-judge --cache answers.jsonl | tee result.txt
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### $BACKEND $MODEL ${EFFORT:+(reasoning effort $EFFORT)}"
+            echo
+            echo '```'
+            cat result.txt 2>/dev/null || echo "no result"
+            echo '```'
+            echo "Commit ${GITHUB_SHA::7}. One run. answers.jsonl holds each answer (true = replaced, null = no answer)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: model-eval-result
+          path: |
+            result.txt
+            answers.jsonl
+          retention-days: 90

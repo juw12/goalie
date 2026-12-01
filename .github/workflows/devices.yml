@@ -1,0 +1,36 @@
+name: Phone and Mac browser engines
+
+# Opens Goalie in the browser engines of an iPhone, an iPad, a Mac (WebKit, on a Mac runner) and two Android
+# phones (Chromium) with ui-tests/devices.py. Engines with the device's screen and touch input, not the devices.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "web/**"
+      - "ui-tests/devices.py"
+      - ".github/workflows/devices.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && python -m playwright install webkit chromium
+      - name: This checkout
+        run: python ui-tests/devices.py
+      - name: The published site
+        if: github.event_name == 'workflow_dispatch'
+        run: python ui-tests/devices.py https://juw12.github.io/goalie/
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: device-shots
+          path: ui-tests/device-shots/
+          retention-days: 14

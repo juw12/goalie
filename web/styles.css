@@ -236,13 +236,11 @@ main {
 
 @media (max-width: 960px) {
   .span3, .span4, .span5, .span6, .span7, .span8 { grid-column: span 12; }
-  .kpi { grid-column: span 6; }
   .topbar-tools { margin-left: 0; }
 }
 
 @media (max-width: 520px) {
   main { padding: 12px; }
-  .kpi { grid-column: span 12; }
 }
 
 .muted {
@@ -407,6 +405,17 @@ dl.facts dd {
 
 .kpi {
   grid-column: span 3;
+}
+
+/* Two cards per row on a tablet, one on a phone. These two rules used to sit near the top of the file, where
+   the rule above (later in the file) overrode them: the four cards stayed side by side on a phone and their
+   text ran over the edge. Found by ui-tests/devices.py. */
+@media (max-width: 960px) {
+  .kpi { grid-column: span 6; }
+}
+
+@media (max-width: 520px) {
+  .kpi { grid-column: span 12; }
 }
 
 .kpi .value {
@@ -754,6 +763,14 @@ a.gate:hover { border-color: var(--accent); }
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* Small phones (320 px wide): the two selects in the header were 10 px wider than the screen and the page
+   scrolled sideways. They now share the row and shrink. Found by ui-tests/devices.py. */
+@media (max-width: 360px) {
+  .topbar-tools { width: 100%; }
+  .topbar-tools .select-label { flex: 1 1 0; min-width: 0; }
+  .topbar-tools select { width: 100%; min-width: 0; }
 }
 
 /* ---------- version history ---------- */
