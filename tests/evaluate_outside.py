@@ -123,10 +123,14 @@ def patient(open_request, pause, retries, waited):
 
 
 def remembered(judge, model, cache_path, seconds, waited=(0.0,)):
-    """The judge with its answers kept in a file, so a run that stops can go on where it was."""
+    """The judge with its answers kept in a file, so a run that stops can go on where it was.
+
+    A text that got no answer is asked again in the next run; the file then holds both lines and the later one counts.
+    """
     known = {}
     if cache_path and cache_path.exists():
         known = dict(json.loads(line) for line in cache_path.read_text(encoding="utf-8").splitlines() if line.strip())
+        known = {key: answer for key, answer in known.items() if answer is not None}
 
     def ask(text):
         key = hashlib.sha256(f"{model}\n{judge_module.TOOL_RESULT_PROMPT}\n{text}".encode("utf-8")).hexdigest()

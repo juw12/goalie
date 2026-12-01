@@ -10,7 +10,8 @@ name: Model check on outside sets
 # (GitHub Models, a third choice until 0.4.6, is gone: GitHub retired that service on 30 July 2026.)
 # The result is printed, shown on the run's summary page and kept as an artifact. Nothing is published.
 # A run that stops (a large model can need more than the 5 hours a job gets) keeps its answers; start the
-# workflow again with that run's number in "resume" and it goes on where it stopped.
+# workflow again with that run's number in "resume" and it goes on where it stopped. Texts that got no answer
+# in that run (a timeout, a refused request) are asked again.
 on:
   workflow_dispatch:
     inputs:
