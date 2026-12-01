@@ -214,13 +214,37 @@ def completion_response(model: str, text: str, guard_info: dict) -> dict:
 def make_handler(app: GoalieApp):
     class Handler(BaseHTTPRequestHandler):
         server_version = "Goalie/0.1"
+        body_taken = False  # the request body was read or discarded (one request per connection)
 
         def log_message(self, format, *args):
             pass
 
         # ---------- helpers ----------
 
+        def discard_unread_body(self) -> None:
+            """Read a request body that no route read, before an early answer such as 401, 404 or 413.
+
+            A connection closed with unread data is reset on Windows, and the client then sees a dropped
+            connection instead of the answer. At most MAX_SCAN_BYTES are read, and each read waits 5 seconds.
+            """
+            if self.body_taken:
+                return
+            self.body_taken = True
+            try:
+                left = min(int(self.headers.get("Content-Length") or 0), MAX_SCAN_BYTES)
+                self.connection.settimeout(5)
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 65536))
+                    if not chunk:
+                        break
+                    left -= len(chunk)
+            except (OSError, ValueError):
+                pass
+            finally:
+                self.connection.settimeout(self.timeout)
+
         def send_json(self, status: int, payload: dict, headers: dict | None = None) -> None:
+            self.discard_unread_body()
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -235,6 +259,7 @@ def make_handler(app: GoalieApp):
             if length > limit:
                 self.send_json(413, {"error": "request body too large"})
                 return None
+            self.body_taken = True
             try:
                 data = json.loads(self.rfile.read(length) or b"{}")
             except json.JSONDecodeError:
