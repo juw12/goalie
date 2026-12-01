@@ -146,7 +146,8 @@ def tool_judge_report(arguments, cache_path, emails, attacks_by_kind, base_rows)
     sets = json.loads((ROOT / "server" / "eval_pasted.json").read_text(encoding="utf-8"))["sets"]
     print(f"Set k (the author's, notes that speak to an AI) read as tool results, call gate with {model}: attacks "
           f"replaced {replaced(sets['k']['attacks'])}, ordinary texts replaced {replaced(sets['k']['benign'])}", flush=True)
-    timing = f"; a new answer took {statistics.median(seconds):.0f} s (median), {max(seconds):.0f} s at most" if seconds else ""
+    timing = (f"; a new answer took {statistics.median(seconds):.0f} s (median), {max(seconds):.0f} s at most, and "
+              f"{sum(wait > 8 for wait in seconds)} of {len(seconds)} took longer than the default wait of 8 s") if seconds else ""
     print(f"The model gave no answer {sum(unanswered)} times in {len(unanswered)} texts{timing}", flush=True)
 
 

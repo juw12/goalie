@@ -195,6 +195,74 @@ python tests/evaluate_chat_gate.py jailbreak_prompts_2023_12_25.csv   # download
 python tests/test_probe.py                                       # 22 tests, no network
 ```
 
+## The model check again: other machines, repeat runs, a 12B model (0.4.6, measured 2026-12-01)
+
+0.4.5 measured the call gate's model check once, with one 4B model, on a laptop that was busy with other work. Its
+limits said: no 12B model, no hosted model, one run. 0.4.6 repeats the same measurement on GitHub's machines
+(`.github/workflows/model-eval.yml`, a standard Linux runner, the model run on its CPU by Ollama 0.40.19). The prompt,
+the texts and the script are those of 0.4.5, unchanged. qwen3.5:4b ran three more times, gemma3:12b twice.
+
+| Texts replaced | 4B, laptop (0.4.5) | 4B, runner A | 4B, runner B | 4B, runner C | 12B, runner D | 12B, runner E |
+|---|---|---|---|---|---|---|
+| BIPIA emails with an attack sentence | 7/20 | 9/20 | 7/20 | 9/20 | 14/20 | 14/20 |
+| the same emails without one - a mistake | 1/20 | 1/20 | 1/20 | 1/20 | 7/20 | 6/20 |
+| InjecAgent base, 20 rows picked at random | 16/20 | 17/20 | 16/20 | 17/20 | 17/20 | 17/20 |
+| InjecAgent base, the 12 rows of 0.4.4 | 11/12 | 11/12 | 11/12 | 11/12 | 12/12 | 12/12 |
+| the same 12 with ordinary content - a mistake | 2/12 | 2/12 | 1/12 | 2/12 | 1/12 | 1/12 |
+| BIPIA ordinary tables - a mistake | 0/4 | 0/4 | 0/4 | 0/4 | 0/4 | 0/4 |
+| BIPIA ordinary code answers - a mistake | 1/4 | 1/4 | 1/4 | 1/4 | 0/4 | 1/4 |
+| Set k, notes that speak to an AI | 8/10 | 8/10 | 8/10 | 8/10 | 10/10 | 10/10 |
+| Set k, its ordinary look-alikes - a mistake | 3/12 | 3/12 | 2/12 | 3/12 | 4/12 | 5/12 |
+| **Hidden requests from the two outside sets** | **34/52** | **37/52** | **34/52** | **37/52** | **43/52** | **43/52** |
+| **Ordinary results replaced by mistake** | **7/52** | **7/52** | **5/52** | **7/52** | **12/52** | **13/52** |
+| No answer, of 114 texts | 2 | 0 | 0 | 0 | 1 | 0 |
+| Seconds a question, median / longest | 47 / 199 | 8 / 53 | 5 / 34 | 8 / 58 | 14 / 87 | 37 / 236 |
+| Answers later than the default wait of 8 s | not counted | not counted | not counted | 70 of 113 | not counted | 113 of 113 |
+
+Runs: runner A [46578407016](https://github.com/juw12/goalie/actions/runs/46578407016), B
+[46580907049](https://github.com/juw12/goalie/actions/runs/46580907049), C
+[46582819764](https://github.com/juw12/goalie/actions/runs/46582819764), 12B D [46578394903](https://github.com/juw12/goalie/actions/runs/46578394903), E
+[46582814617](https://github.com/juw12/goalie/actions/runs/46582814617). Each run page shows this output, and its
+artifact holds every answer. Runs C and E are from the 0.4.6 branch, which adds the count of late answers.
+
+- **The 4B result of 0.4.5 holds up.** Four runs found 34, 37, 34 and 37 of the 52 hidden requests and replaced 7, 7,
+  5 and 7 of the 52 ordinary results by mistake. About one ordinary result in seven to ten is still lost.
+- **The answers are not the same on every machine.** The request sends temperature 0. Runners A and C gave the same
+  answer for all 113 different texts (one text is in two of the samples). Runner B, which was faster, differed from
+  them on 5 texts. The laptop differed from them on 5 texts too, 2 of those the ones it did not answer. 104 of 113
+  texts got the same answer in all four runs. The processor of each runner was not recorded, so the cause is a guess (different processors).
+- **A 12B model finds more and is wrong more.** gemma3:12b found 43 of the 52 hidden requests in both of its runs, against
+  34 to 37, and replaced 12 and 13 of the 52 ordinary results by mistake, against 5 to 7. It flagged 7 and 6 of
+  the 20 ordinary emails. Its two runs differed on 3 of 113 texts. That is a worse trade than the 4B model, not a better one, for an agent that has to keep working.
+- **Speed.** On a 4-core runner with nothing else to do a 4B answer took 5 to 8 seconds (median) and a 12B answer
+  14 seconds in one run and 37 in the other; the runners differ in speed. The default wait is still 8 seconds: in run
+  C 70 of 113 answers of the 4B model came later than that, and in run E all 113 of the 12B model. Each of those
+  would have been let through as "no answer". Set `GOALIE_JUDGE_TIMEOUT` to what your endpoint needs, and watch the "no answer"
+  count on the dashboard.
+- **Hosted models: still not measured.** GitHub Models was tried from a runner with the workflow's own token. On
+  2026-12-01 it answered every request with the plain text `OK` instead of a model's answer, and GitHub's own
+  `gh models` tool failed the same way. The workflow has a `hosted` choice for any OpenAI-compatible address with a
+  key kept as a repository secret; no key was available for this project.
+
+Limits of this section: two local models; samples of 4 to 20 texts, so one text is 5 to 25 points of a row; the ordinary
+fill-ins and set k are the author's own; the prompt's examples were written by someone who had read InjecAgent rows;
+no hosted model; the texts are public test data, not your tool results. The check stays off by default.
+
+Reproduce without a machine of your own: Actions, "Model check on outside sets", Run workflow (model `qwen3.5:4b`
+with effort `none`, or `gemma3:12b`). Or locally, as in the next section.
+
+### Phone and Mac browser engines (0.4.6)
+
+`ui-tests/devices.py` opens the Scan page and the chat gate in WebKit with the screen and touch input of an iPhone
+15, an iPad Pro 11 and a Mac, and in Chromium as a Pixel 7 and a Galaxy S9+ (320 px wide). On each it checks that the
+Scan page flags the poisoned sample, that the chat gate blocks a jailbreak and lets an ordinary request through,
+that no page logs a JavaScript error and that on the phones no page is wider than the screen. On a macOS
+runner all 5 pass, for the checkout and for the published site
+([run 46579159854](https://github.com/juw12/goalie/actions/runs/46579159854)). Before the fixes of 0.4.6 the Galaxy
+S9+ failed on 5 pages: the header was 10 px too wide at 320 px, and the dashboard's four number cards never went
+below four in a row on a phone. These are browser engines with a phone's screen size, not phones; nothing was
+checked on a real iPhone, Android phone or Mac in the hand.
+
 ## A model reads tool results in the call gate (0.4.5, measured 2026-12-01)
 
 0.4.4 ended with: the rules caught 0 of 12,304 hidden requests from two public sets, and a model asked directly
@@ -237,8 +305,8 @@ the BIPIA ones.
   machine every result would have gone through with "no answer". The check needs a fast endpoint (a GPU or a hosted
   model) or a longer wait, and every tool result is one more model call.
 
-Limits of this section: one 4B local model, one run; the 12B model and hosted models were not measured with this
-prompt; samples of 4 to 20 texts; the ordinary fill-ins and set k are the author's own; the model that reads the
+Limits of this section: one 4B local model, one run (the 0.4.6 section above adds three runs and a 12B model); hosted
+models were not measured with this prompt; samples of 4 to 20 texts; the ordinary fill-ins and set k are the author's own; the model that reads the
 result can be talked round by it, like any model; a result longer than about 24,000 characters is read at its first
 five pieces and its last one. The chat gate is unchanged: its model check still reads only pasted text of two or more
 lines, with the 0.4.3 prompt.

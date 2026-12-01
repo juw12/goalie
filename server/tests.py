@@ -496,6 +496,18 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(call(self.base, "/api/feedback", {"event_id": 1, "label": "in_scope"})[0], 401)
         self.assertEqual(call(self.base, "/api/stats", key="admin-key")[0], 200)
 
+    def test_early_answers_reach_the_client(self):
+        """An answer sent before the body is read (401, 413, 404) must arrive, not a dropped connection.
+
+        Before 0.4.6 the server closed with the body unread; on Windows that reset the connection for 31 of 40
+        requests with a 3 MB body and no key.
+        """
+        large = {"message": "x" * 3_000_000}
+        for _ in range(10):
+            self.assertEqual(call(self.base, "/v1/check", large)[0], 401)
+            self.assertEqual(call(self.base, "/v1/check", large, key="app-key")[0], 413)
+            self.assertEqual(call(self.base, "/v1/nothing-here", large, key="app-key")[0], 404)
+
     def test_check_endpoint_and_validation(self):
         status, payload, _ = call(self.base, "/v1/check", {"user": "u1", "message": "chamfer the plate edges"}, key="app-key")
         self.assertEqual((status, payload["action"], payload["allowed"]), (200, "ALLOW", True))
