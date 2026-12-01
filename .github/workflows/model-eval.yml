@@ -105,6 +105,8 @@ jobs:
           docker exec ollama ollama list
           nproc
           free -g
+          echo "PROCESSOR=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)" >> "$GITHUB_ENV"
+          echo "$(grep -m1 'model name' /proc/cpuinfo || echo 'model name : not reported')" | tee processor.txt
           echo "EVAL_URL=http://127.0.0.1:11434/v1" >> "$GITHUB_ENV"
 
       - name: Answers of an earlier run
@@ -139,6 +141,7 @@ jobs:
             cat result.txt 2>/dev/null || echo "no result"
             echo '```'
             echo "Commit ${GITHUB_SHA::7}. One run. answers.jsonl holds each answer (true = replaced, null = no answer)."
+            if [ -n "$PROCESSOR" ]; then echo "Processor of this machine: $PROCESSOR"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
@@ -148,4 +151,5 @@ jobs:
           path: |
             result.txt
             answers.jsonl
+            processor.txt
           retention-days: 90
