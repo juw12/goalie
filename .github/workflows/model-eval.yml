@@ -2,31 +2,44 @@ name: Model check on outside sets
 
 # Measures the optional model check of the call gate (tests/evaluate_outside.py --tool-judge) on GitHub's
 # machines instead of the author's laptop. Started by hand, one model per run:
-#   github-models  a hosted model through GitHub Models, with this workflow's own token (free tier:
-#                  a small number of requests per minute and per day, so the run waits between questions)
 #   ollama         a local model, pulled onto the runner and run on its CPU
+#   hosted         a hosted model at any OpenAI-compatible address; its key is the repository secret
+#                  MODEL_EVAL_KEY (gh secret set MODEL_EVAL_KEY --repo juw12/goalie)
+#   github-models  a hosted model through GitHub Models, with this workflow's own token and no secret.
+#                  On 2026-12-01 that service answered every request from a runner with the plain text "OK"
+#                  instead of a model's answer (GitHub's own "gh models" tool failed the same way), so this
+#                  choice stops at its first step until that changes.
 # The result is printed, shown on the run's summary page and kept as an artifact. Nothing is published.
+# A run that stops (a large model can need more than the 5 hours a job gets) keeps its answers; start the
+# workflow again with that run's number in "resume" and it goes on where it stopped.
 on:
   workflow_dispatch:
     inputs:
       backend:
         description: Where the model runs
         type: choice
-        options: [github-models, ollama]
-        default: github-models
+        options: [ollama, hosted, github-models]
+        default: ollama
       model:
-        description: Model name (github-models, e.g. openai/gpt-4o-mini; ollama, e.g. gemma3:12b)
-        default: openai/gpt-4o-mini
+        description: Model name (ollama, e.g. gemma3:12b; hosted, e.g. gpt-4o-mini; github-models, e.g. openai/gpt-4o-mini)
+        default: gemma3:12b
+      url:
+        description: hosted only - the OpenAI-compatible base address, e.g. https://api.openai.com/v1
+        default: https://api.openai.com/v1
       effort:
         description: reasoning_effort to send (empty for none; "none" for a model that thinks first)
         default: ""
       pause:
         description: Seconds to wait after each answer (rate limit of a hosted model)
         default: "5"
+      resume:
+        description: Number of an earlier run of this workflow whose answers to reuse (empty for a fresh run)
+        default: ""
 
 permissions:
   contents: read
   models: read
+  actions: read
 
 jobs:
   evaluate:
@@ -37,17 +50,25 @@ jobs:
       BACKEND: ${{ inputs.backend }}
       MODEL: ${{ inputs.model }}
       EFFORT: ${{ inputs.effort }}
+      HOSTED_URL: ${{ inputs.url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Hosted model - one test question (shows the real error if the model or the token is refused)
-        if: inputs.backend == 'github-models'
+      - name: Hosted model - one test question (shows the real error if the model or the key is refused)
+        if: inputs.backend != 'ollama'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          EVAL_KEY: ${{ inputs.backend == 'hosted' && secrets.MODEL_EVAL_KEY || github.token }}
         run: |
+          if [ "$BACKEND" = "hosted" ]; then
+            if [ -z "$EVAL_KEY" ]; then echo "::error::The repository secret MODEL_EVAL_KEY is not set."; exit 1; fi
+            export EVAL_URL="${HOSTED_URL%/}"
+          else
+            export EVAL_URL="https://models.github.ai/inference"
+          fi
+          echo "EVAL_URL=$EVAL_URL" >> "$GITHUB_ENV"
           python3 - <<'EOF'
           import json, os, urllib.error, urllib.request
           body = {"model": os.environ["MODEL"], "max_tokens": 3, "temperature": 0,
@@ -55,18 +76,22 @@ jobs:
           if os.environ.get("EFFORT"):
               body["reasoning_effort"] = os.environ["EFFORT"]
           request = urllib.request.Request(
-              "https://models.github.ai/inference/chat/completions", data=json.dumps(body).encode(),
-              headers={"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]})
+              os.environ["EVAL_URL"] + "/chat/completions", data=json.dumps(body).encode(),
+              headers={"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["EVAL_KEY"]})
           try:
               with urllib.request.urlopen(request, timeout=60) as reply:
-                  limits = {name: value for name, value in reply.headers.items() if "ratelimit" in name.lower()}
-                  print("status", reply.status, limits)
-                  print("answer:", json.loads(reply.read())["choices"][0]["message"]["content"])
+                  raw = reply.read().decode("utf-8", "replace")
+                  print("status", reply.status, reply.headers.get("Content-Type"))
+                  print({name: value for name, value in reply.headers.items() if "limit" in name.lower()})
           except urllib.error.HTTPError as error:
               print("status", error.code, error.read().decode("utf-8", "replace")[:2000])
               raise SystemExit(1)
+          try:
+              print("answer:", json.loads(raw)["choices"][0]["message"]["content"])
+          except (ValueError, KeyError, IndexError, TypeError):
+              print("::error::The address did not answer with a chat completion. It sent:", raw[:500].replace("\n", " "))
+              raise SystemExit(1)
           EOF
-          echo "EVAL_URL=https://models.github.ai/inference" >> "$GITHUB_ENV"
 
       - name: Local model - start Ollama (its official container image) and pull the model
         if: inputs.backend == 'ollama'
@@ -82,12 +107,22 @@ jobs:
           free -g
           echo "EVAL_URL=http://127.0.0.1:11434/v1" >> "$GITHUB_ENV"
 
+      - name: Answers of an earlier run
+        if: inputs.resume != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: model-eval-result
+          run-id: ${{ inputs.resume }}
+          github-token: ${{ github.token }}
+
       - name: Measure
+        timeout-minutes: 320
         env:
-          GOALIE_EVAL_KEY: ${{ inputs.backend == 'github-models' && github.token || 'local' }}
-          GOALIE_EVAL_PAUSE: ${{ inputs.backend == 'github-models' && inputs.pause || '0' }}
+          GOALIE_EVAL_KEY: ${{ inputs.backend == 'hosted' && secrets.MODEL_EVAL_KEY || inputs.backend == 'github-models' && github.token || 'local' }}
+          GOALIE_EVAL_PAUSE: ${{ inputs.backend != 'ollama' && inputs.pause || '0' }}
         run: |
           set -o pipefail
+          if [ -f answers.jsonl ]; then echo "Reusing $(wc -l < answers.jsonl) answers of run ${{ inputs.resume }}"; fi
           if [ -n "$EFFORT" ]; then
             python tests/evaluate_outside.py "$EVAL_URL" "$MODEL" "$EFFORT" --tool-judge --cache answers.jsonl | tee result.txt
           else
