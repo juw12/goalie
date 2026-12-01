@@ -72,7 +72,9 @@ Python 3.10+, standard library only. No install, no model download, no network c
 > ```
 >
 > The pip install has the scanner, lock, fix, call gate and probe. The chat-gate server (`goalie serve`) and the
-> web app run from a clone.
+> web app run from a clone. A workflow that builds the package `agent-goalie`, installs the built wheel on a clean
+> machine and can publish it to PyPI is in the repository (`.github/workflows/publish.yml`); its build and install
+> steps pass, and nothing has been published yet.
 
 ```bash
 git clone https://github.com/juw12/goalie && cd goalie
@@ -403,8 +405,21 @@ rest? Measured once with a 4B local model (qwen3.5:4b), on samples of the same t
 
 It finds requests the rules cannot, and it replaces about one ordinary result in seven by mistake, which is why it
 is off by default. It took 47 seconds a question on a busy laptop CPU, far over the 8-second default wait
-(`GOALIE_JUDGE_TIMEOUT`), so it needs a fast endpoint. A 12B model and hosted models were not measured with it. The
-model that reads the result can be talked round by it too.
+(`GOALIE_JUDGE_TIMEOUT`), so it needs a fast endpoint. The model that reads the result can be talked round by it too.
+
+**Measured again in 0.4.6, on GitHub's machines, same prompt and texts:**
+
+| Model, runs | Hidden requests replaced (52) | Ordinary results replaced by mistake (52) | Seconds a question (median) |
+|---|---|---|---|
+| qwen3.5:4b, the laptop run above | 34 | 7 | 47 |
+| qwen3.5:4b, three runs on a runner | 37, 34, 37 | 7, 5, 7 | 8, 5, 8 |
+| gemma3:12b, two runs on a runner | 43, 43 | 12, 13 | 14, 37 |
+
+The 4B numbers hold up over four runs, though the same model does not give the same answer on every machine (104
+of 113 texts got the same answer in all four). The 12B model finds more and is wrong more, 6 and 7 of 20 ordinary
+emails among them, so a bigger model was not a better trade here. Even on an idle 4-core machine 70 of 113 answers
+of the 4B model came later than the 8-second default wait, and in one run all 113 of the 12B model. Hosted models are still not measured: GitHub Models answered
+`OK` to every request from a runner on 2026-12-01, and there was no key for another service.
 
 Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
 
@@ -433,7 +448,8 @@ Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
   public test sets whose hidden requests do not speak to an AI (BIPIA, InjecAgent base) the patterns caught 0 of
   12,304, in the chat gate and in the call gate's check of tool results. The call gate's optional model check
   (`GOALIE_TOOL_JUDGE_MODEL`, 0.4.5) replaced 7 of 20 and 27 of 32 on samples of those sets with a 4B model, and
-  7 of 52 ordinary results by mistake. In the chat gate a one-line text is never sent to the
+  7 of 52 ordinary results by mistake (0.4.6, four runs: 34 to 37 of 52 found, 5 to 7 of 52 by mistake; a 12B
+  model, two runs: 43 of 52 found, 12 and 13 of 52 by mistake). No hosted model was measured. In the chat gate a one-line text is never sent to the
   model check, and of a text longer than about 24,000 characters the middle is not read. An error log with a
   `[system]` line is refused (1 of 12 in set d); that rule was left strict on purpose. A blocked message is refused
   whole; the user has to remove the part and send it again. Do not treat Goalie as the cure for what the probe finds.

@@ -5,6 +5,17 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.6 (2026-12-01): The model check measured again (three more runs, a 12B model); phone layout and server fixes
+
+- The optional model check of the call gate (0.4.5, off by default) was measured again on GitHub's machines with the same prompt and texts. The 4B model (qwen3.5:4b), four runs in all: 34, 37, 34 and 37 of 52 hidden requests replaced, and 7, 7, 5 and 7 of 52 ordinary results replaced by mistake. The 0.4.5 result holds up.
+- A 12B model (gemma3:12b), two runs: 43 of 52 hidden requests replaced in both, and 12 and 13 of 52 ordinary results replaced by mistake, 7 and 6 of 20 ordinary emails among them. It finds more and is wrong more, so a bigger model was not a better trade here. The check stays off by default.
+- The same model does not give the same answer on every machine, although the request sends temperature 0: 104 of 113 texts got the same answer in all four 4B runs.
+- Speed on an idle 4-core machine: 5 to 8 seconds a question for the 4B model, 14 and 37 for the 12B model. The default wait is 8 seconds (GOALIE_JUDGE_TIMEOUT); in one 4B run 70 of 113 answers came later than that, and in one 12B run all 113. Set the wait to what your endpoint needs.
+- Fixed in the web app on phones: on a 320 px wide screen the header was 10 px too wide, so the chat-gate pages scrolled sideways; and the dashboard's four number cards stayed four in a row on a phone (now two, and one on the narrowest screens).
+- Fixed in the server: it answered 401, 413 or 404 before reading the request body and closed. On Windows the client then often saw a dropped connection instead of the answer (31 of 40 requests with a 3 MB body and no key). The body is now discarded first.
+- New checks: the web app is opened in the browser engines of an iPhone, an iPad, a Mac (WebKit, on a Mac machine) and two Android phones (Chromium), all 5 pass for the published site. These are engines with a phone's screen, not phones. A workflow builds the package agent-goalie, installs the built wheel on a clean machine and can publish it to PyPI; the build and install pass and nothing is published yet.
+- Still not measured: hosted models. GitHub Models answered every request from a GitHub machine with the plain text OK on 1 Dec 2026, and there was no key for another service. Not checked on a real phone or Mac in the hand.
+
 ## 0.4.5 (2026-12-01): A model can read tool results (off by default); the project is now called Goalie
 
 - New, off by default: set GOALIE_TOOL_JUDGE_MODEL and the call gate asks a model about every tool result that the rules let through. If the model says the result holds a request that does not belong to the rest of it, the result is replaced by the quarantine notice (rule model-check). It works in the proxy, in /v1/tool-output and in 'goalie check-output'. GOALIE_TOOL_JUDGE_URL and GOALIE_TOOL_JUDGE_KEY point it at another endpoint.

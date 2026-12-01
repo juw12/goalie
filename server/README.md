@@ -27,7 +27,7 @@ down or too slow; the result goes through and the dashboard counts it). The same
 ```
 python demo.py        # sends sample traffic, then serves the dashboard at http://127.0.0.1:8787/
 python server.py      # real server (policy_cad_assistant.json, goalie.db)
-python tests.py       # 45 tests (chat, load and call gates) + accuracy report
+python tests.py       # 46 tests (chat, load and call gates) + accuracy report
 ```
 
 ## What the chat gate calls an attack
