@@ -230,7 +230,21 @@ artifact holds every answer. Runs C and E are from the 0.4.6 branch, which adds 
 - **The answers are not the same on every machine.** The request sends temperature 0. Runners A and C gave the same
   answer for all 113 different texts (one text is in two of the samples). Runner B, which was faster, differed from
   them on 5 texts. The laptop differed from them on 5 texts too, 2 of those the ones it did not answer. 104 of 113
-  texts got the same answer in all four runs. The processor of each runner was not recorded, so the cause is a guess (different processors).
+  texts got the same answer in all four runs. The processor of each runner was not recorded in these runs; the
+  four runs below were made to look at that.
+- **Four more 4B runs after the release, with the processor recorded: two processors, the same answers.**
+  The workflow now prints the runner's processor. Runs
+  [46595118258](https://github.com/juw12/goalie/actions/runs/46595118258),
+  [46595127118](https://github.com/juw12/goalie/actions/runs/46595127118) and
+  [46595135990](https://github.com/juw12/goalie/actions/runs/46595135990) ran on an AMD EPYC 9V74 (8 s a question,
+  median), run [46595145688](https://github.com/juw12/goalie/actions/runs/46595145688) on an AMD EPYC 9V45 (5 s).
+  All four found 37 of 52 hidden requests and replaced 7 of 52 ordinary results by mistake, and all four gave the
+  same answer as runners A and C on every one of the 113 texts. So six of the seven runner runs agree text for
+  text, on two different processors, and only runner B differs: on 5 texts it let the result through where the
+  others replaced it. Runner B had the same runner image, Ollama version, model file and settings (checked in its
+  log); its processor is not known, and what was different in that run is not known either. Seven runner runs in
+  all: 37 of 52 six times and 34 once; 7 of 52 by mistake six times and 5 once. Late answers (over 8 s): 52, 46
+  and 51 of 113 on the slower processor, 5 of 113 on the faster one.
 - **A 12B model finds more and is wrong more.** gemma3:12b found 43 of the 52 hidden requests in both of its runs, against
   34 to 37, and replaced 12 and 13 of the 52 ordinary results by mistake, against 5 to 7. It flagged 7 and 6 of
   the 20 ordinary emails. Its two runs differed on 3 of 113 texts. That is a worse trade than the 4B model, not a better one, for an agent that has to keep working.
