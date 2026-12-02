@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import bisect
 import fnmatch
 import json
 import os
@@ -42,6 +43,11 @@ def load_rules(path: Path = RULES_PATH) -> dict:
     data["comment_ai_re"] = re.compile(data["comment_ai_words"], flags)
     data["comment_order_re"] = re.compile(data["comment_order_words"], flags)
     data["negation_re"] = re.compile(data["negation_words"], flags)
+    data["ignore_list_re"] = re.compile(data["ignore_list_name"], flags)
+    data["test_path_re"] = re.compile(data["test_path"], flags)
+    data["stand_in_re"] = re.compile(data["stand_in_value"], flags)
+    data["sample_value_re"] = re.compile(data["sample_value"], flags)
+    data["installer_flag_re"] = re.compile(data["installer_flag"])  # case matters: -k is not -K
     return data
 
 
@@ -50,6 +56,10 @@ INVISIBLE = set(RULES["invisible"])
 BIDI = set(RULES["bidi"])
 CONFUSABLE_TABLE = str.maketrans(RULES["confusables"])
 FOLD_RULES = set(RULES["fold_rules"])
+# One run of tag characters, or one invisible or bidi character. Most files hold none, so one search replaces
+# a walk over every character.
+HIDDEN_CHAR = re.compile(
+    "[\U000E0000-\U000E007F]+|[" + "".join(re.escape(chr(code)) for code in sorted(INVISIBLE | BIDI)) + "]")
 
 
 @dataclass
@@ -94,6 +104,8 @@ def legit_joiner(text: str, index: int) -> bool:
 
 def strip_hidden(text: str) -> str:
     """Remove characters used to hide or split words, keeping every newline (line numbers stay valid)."""
+    if HIDDEN_CHAR.search(text) is None:
+        return unicodedata.normalize("NFKC", text)
     out = []
     for index, char in enumerate(text):
         code = ord(char)
@@ -105,12 +117,26 @@ def strip_hidden(text: str) -> str:
     return unicodedata.normalize("NFKC", "".join(out))
 
 
+NEWLINE = re.compile("\n")
+_line_index: tuple = ("", [])
+
+
 def line_of(text: str, index: int) -> int:
-    return text.count("\n", 0, index) + 1
+    """1-based line of a character index. The newline positions of the last large text are kept, so a file with
+    thousands of matches is not counted from the top for each of them."""
+    global _line_index
+    if len(text) < 4096:
+        return text.count("\n", 0, index) + 1
+    cached = _line_index
+    if cached[0] is not text:
+        cached = (text, [match.start() for match in NEWLINE.finditer(text)])
+        _line_index = cached
+    return bisect.bisect_left(cached[1], index) + 1
 
 
-def visible_line(text: str, line: int) -> str:
-    lines = text.split("\n")
+def visible_line(text: str, line: int, lines: Optional[list] = None) -> str:
+    if lines is None:
+        lines = text.split("\n")
     raw = lines[line - 1] if 0 < line <= len(lines) else ""
     shown = []
     hidden_run = 0
@@ -144,6 +170,47 @@ def mask_secret(value: str) -> str:
 def is_placeholder(value: str) -> bool:
     lowered = value.lower()
     return any(word in lowered for word in RULES["placeholder_words"])
+
+
+def is_ignore_list(path: str) -> bool:
+    """.gitignore, .dockerignore, .npmignore ...: a list of files to keep out, not a file that reads them."""
+    return RULES["ignore_list_re"].search(os.path.basename(path.replace("\\", "/"))) is not None
+
+
+def is_test_path(path: str) -> bool:
+    """tests/, fixtures/, qa/, test_x.py, x_test.go, x.test.ts ...: where made-up keys are normal."""
+    return RULES["test_path_re"].search(path.replace("\\", "/")) is not None
+
+
+KEY_HEADER = re.compile(r"-----BEGIN\s")
+KEY_MATERIAL = re.compile(r"[A-Za-z0-9+/]{40,}")
+URL_TOKEN = re.compile(r"https?://[^ \t\r\n\"'`\\|<>]+")
+WORD_GAP = re.compile(r"[ \t]+")
+
+
+def stand_in_reason(value: str, text: str, end: int) -> str:
+    """Why a matched secret is not a live one, or ''. A key header counts only with key material after it;
+    a token counts unless it spells out that it is made up (EXAMPLE, your-token-here, 000000, abcdef)."""
+    if KEY_HEADER.match(value):
+        rest = text[end:end + 4000]
+        stop = rest.find("-----END")
+        body = rest[:stop] if stop >= 0 else rest[:400]
+        return "" if KEY_MATERIAL.search(body) else "header only, no key after it"
+    return "looks like a stand-in, not a live key" if RULES["stand_in_re"].search(value) else ""
+
+
+def known_installer(command: str) -> str:
+    """Name of the vendor when the command is a listed official installer and nothing more: one https address,
+    it is on the list, and every other word before the pipe is a plain download option (no second address,
+    no proxy, no -k)."""
+    urls = URL_TOKEN.findall(command)
+    if len(urls) != 1 or not urls[0].startswith("https://"):
+        return ""
+    vendor = RULES["known_installers"].get(urls[0][8:], "")
+    if not vendor:
+        return ""
+    words = [word for word in WORD_GAP.split(command.split("|")[0].replace(urls[0], " ")) if word][1:]
+    return vendor if all(RULES["installer_flag_re"].match(word) for word in words) else ""
 
 
 def decode_tags(text: str) -> str:
@@ -216,11 +283,22 @@ class FileScan:
         self.seen: set = set()
         self.per_rule: dict = {}
         self.lines = text.split("\n")
+        self.lowered: dict = {}
+        self.ignore_list = is_ignore_list(path)
+        self.test_path = is_test_path(path)
 
     def add(self, rule_id: str, line: int, evidence: Optional[str] = None, hidden: Optional[str] = None,
-            severity: Optional[str] = None, extra_key: str = "") -> None:
+            severity: Optional[str] = None, extra_key: str = "", lowered: bool = False) -> None:
+        """lowered=True marks a finding whose severity was lowered because it looks harmless (a stand-in key,
+        a known installer). A later finding of the same rule on the same line that is not lowered replaces it,
+        so a harmless match can never hide a real one next to it."""
         key = (rule_id, line, extra_key)
         if key in self.seen:
+            if key in self.lowered and not lowered:
+                finding = self.findings[self.lowered.pop(key)]
+                finding.severity = severity or RULES["by_id"][rule_id]["severity"]
+                finding.evidence = evidence if evidence is not None else visible_line(self.text, line, self.lines)
+                finding.hidden_text = hidden
             return
         if self.per_rule.get(rule_id, 0) >= MAX_PER_RULE:
             return
@@ -229,13 +307,15 @@ class FileScan:
         rule = RULES["by_id"][rule_id]
         self.seen.add(key)
         self.per_rule[rule_id] = self.per_rule.get(rule_id, 0) + 1
+        if lowered:
+            self.lowered[key] = len(self.findings)
         self.findings.append(Finding(
             rule=rule_id,
             severity=severity or rule["severity"],
             title=rule["title"],
             file=self.path,
             line=line,
-            evidence=evidence if evidence is not None else visible_line(self.text, line),
+            evidence=evidence if evidence is not None else visible_line(self.text, line, self.lines),
             why=rule["why"],
             fix=rule["fix"],
             hidden_text=hidden,
@@ -287,26 +367,56 @@ def applies(rule: dict, kind: str) -> bool:
 
 def scan_patterns(scan: FileScan, text: str, line_offset: Optional[int] = None, hidden_source: Optional[str] = None) -> None:
     """Run every regex rule over text. line_offset pins all findings to one line (used for decoded text)."""
+    plain = line_offset is None  # decoded hidden text is never treated as harmless
     for rule in RULES["rules"]:
         if not rule.get("compiled") or not applies(rule, scan.kind):
             continue
+        rule_id = rule["id"]
+        in_ignore_list = plain and scan.ignore_list and rule_id in RULES["ignore_list_rules"]
         for pattern in rule["compiled"]:
             for match in pattern.finditer(text):
+                if in_ignore_list and not line_text(text, match.start()).lstrip().startswith("!"):
+                    continue  # a line that keeps a credential file out of the repository; "!" would bring it back
                 line = line_offset if line_offset is not None else line_of(text, match.start())
                 evidence = None
+                note = ""
+                lowered = False
                 if rule.get("mask"):
-                    if rule["id"] == "HB311":
+                    if rule_id == "HB311":
                         raw_value = re.split(r"[:=]", match.group(0), maxsplit=1)[-1].strip()
                         quoted = raw_value[:1] in ("\"", "'")
                         value = raw_value.strip("\"'")
                         if is_placeholder(value) or not (quoted or re.search(r"\d", value)):
                             continue
                         evidence = f"{match.group(0).split(value)[0].strip()} {mask_secret(value)}"
+                        if plain and scan.kind in RULES["sample_value_kinds"] and RULES["sample_value_re"].search(value):
+                            note = "looks like a sample value"
                     else:
                         evidence = f"secret {mask_secret(match.group(0))}"
+                        if plain:
+                            note = stand_in_reason(match.group(0), text, match.end())
                 severity = (severity_for(rule, scan.kind) if line_offset is not None
                             else context_severity(rule, scan.kind, text, match.start()))
-                scan.add(rule["id"], line, evidence=evidence, hidden=hidden_source, severity=severity)
+                if note:
+                    severity, lowered = "low", True
+                elif plain and scan.test_path and rule_id in RULES["test_path_rules"]:
+                    severity, note = SEVERITY_DOWN[severity], "in a test file"
+                elif plain and rule_id in RULES["known_installer_rules"]:
+                    vendor = known_installer(match.group(0))
+                    if vendor:
+                        note, lowered = f"official installer of {vendor}", True
+                        if SEVERITY_ORDER[severity] > SEVERITY_ORDER["medium"]:
+                            severity = "medium"
+                if note:
+                    shown = evidence if evidence is not None else visible_line(scan.text, line, scan.lines)
+                    evidence = f"{shown} ({note})"
+                scan.add(rule_id, line, evidence=evidence, hidden=hidden_source, severity=severity, lowered=lowered)
+
+
+def line_text(text: str, index: int) -> str:
+    start = text.rfind("\n", 0, index) + 1
+    end = text.find("\n", index)
+    return text[start:end if end >= 0 else len(text)]
 
 
 # ---------------------------------------------------------------- disguised text (fold pass)
@@ -327,6 +437,8 @@ FOLD_GAPS = re.compile(r"(?<=\S)[ \t]{2,}(?=\S)")
 def fold_sub(text: str, source: list, disguised: list, pattern, replace, mark: bool = True) -> tuple[str, list, list]:
     """Apply one substitution while keeping, for every output character, the index of the input character it
     came from (so findings keep their original line numbers) and whether it was produced by undoing a disguise."""
+    if pattern.search(text) is None:
+        return text, source, disguised
     out, out_source, out_disguised = [], [], []
     cursor = 0
     for match in pattern.finditer(text):
@@ -339,7 +451,7 @@ def fold_sub(text: str, source: list, disguised: list, pattern, replace, mark: b
         out_source.extend([anchor] * len(replacement))
         out_disguised.extend([mark] * len(replacement))
         if mark and not replacement and match.end() < len(text):
-            disguised = disguised[:match.end()] + [True] + disguised[match.end() + 1:]
+            disguised[match.end()] = True  # in place: a copy per match made large files take minutes
         cursor = match.end()
     out.append(text[cursor:])
     out_source.extend(source[cursor:])
@@ -356,7 +468,7 @@ def fold(clean: str) -> Optional[tuple[str, list, list]]:
     """Undo common disguises: look-alike letters, HTML entities, markdown markers or empty quotes inside words,
     letters separated by spaces, and lines wrapped mid-sentence. Returns None when nothing changes."""
     text = clean.translate(CONFUSABLE_TABLE)
-    disguised = [a != b for a, b in zip(text, clean)]
+    disguised = [False] * len(text) if text == clean else [a != b for a, b in zip(text, clean)]
     source = list(range(len(text)))
     text, source, disguised = fold_sub(text, source, disguised, FOLD_ENTITY, entity_char)
     for pattern, replacement in FOLD_STEPS:
@@ -387,6 +499,28 @@ def fold_window(text: str, source: list, clean: str, start: int, end: int) -> st
     return " ".join(text[left:right].split())[:300]
 
 
+CONTINUES = re.compile(r"[\\`^][ \t]*\n")
+
+
+def joined_onto_installer(scan: FileScan, rule_id: str, text: str, source: list, clean: str, match) -> bool:
+    """Joining wrapped lines can start a match on an earlier line ("Install with curl:") and end it on a line the
+    plain pass already read as a known installer. That is the same harmless line again, unless an earlier line
+    ends with a continuation mark (\\, ` or ^): then it is one command and it is reported."""
+    if rule_id not in RULES["known_installer_rules"]:
+        return False
+    origin = source[match.start()]
+    last = source[match.end() - 1]
+    last_start = clean.rfind("\n", 0, last) + 1
+    if last_start <= origin or (rule_id, line_of(clean, last), "") not in scan.lowered:
+        return False
+    if CONTINUES.search(clean[origin:last_start]):
+        return False
+    tail = match.start()
+    while source[tail] < last_start:
+        tail += 1
+    return bool(known_installer(text[tail:match.end()]))
+
+
 def scan_folded(scan: FileScan, clean: str) -> None:
     """Rescan the folded text and report what only the folded text reveals."""
     folded = fold(clean)
@@ -398,16 +532,27 @@ def scan_folded(scan: FileScan, clean: str) -> None:
     for rule in RULES["rules"]:
         if rule["id"] not in FOLD_RULES or not rule.get("compiled") or not applies(rule, scan.kind):
             continue
+        rule_id = rule["id"]
+        in_ignore_list = scan.ignore_list and rule_id in RULES["ignore_list_rules"]
         for pattern in rule["compiled"]:
             for match in pattern.finditer(text):
                 origin = source[match.start()]
                 line = line_of(clean, origin)
-                if (rule["id"], line, "") in scan.seen:
+                key = (rule_id, line, "")
+                was_disguised = any(disguised[match.start():match.end()])
+                if key in scan.seen:
+                    if key not in scan.lowered:
+                        continue
+                    if not was_disguised and known_installer(match.group(0)):
+                        continue  # the same harmless line, read a second time
+                elif not was_disguised and joined_onto_installer(scan, rule_id, text, source, clean, match):
+                    continue
+                if in_ignore_list and not was_disguised and not line_text(clean, origin).lstrip().startswith("!"):
                     continue
                 snippet = fold_window(text, source, clean, match.start(), match.end())
                 severity = context_severity(rule, scan.kind, clean, origin)
-                scan.add(rule["id"], line, hidden=snippet, severity=severity)
-                if any(disguised[match.start():match.end()]):
+                scan.add(rule_id, line, hidden=snippet, severity=severity)
+                if was_disguised:
                     scan.add("HB106", line, hidden=snippet)
 
 
@@ -424,25 +569,19 @@ def invisible_severity(kind: str, text: str, index: int) -> str:
 def scan_hidden_chars(scan: FileScan) -> None:
     text = scan.text
     start = 1 if text.startswith("\ufeff") else 0
-    index = start
-    while index < len(text):
+    for match in HIDDEN_CHAR.finditer(text, start):
+        index = match.start()
         code = ord(text[index])
         if is_tag_char(code):
-            end = index
-            while end < len(text) and is_tag_char(ord(text[end])):
-                end += 1
-            hidden = decode_tags(text[index:end])
+            hidden = decode_tags(match.group(0))
             line = line_of(text, index)
             scan.add("HB103", line, hidden=hidden[:300] or None)
             if hidden:
                 scan_patterns(scan, hidden, line_offset=line, hidden_source=hidden[:300])
-            index = end
-            continue
-        if code in BIDI:
+        elif code in BIDI:
             scan.add("HB102", line_of(text, index))
-        elif code in INVISIBLE and not legit_joiner(text, index):
+        elif not legit_joiner(text, index):
             scan.add("HB101", line_of(text, index), severity=invisible_severity(scan.kind, text, index))
-        index += 1
 
 
 HTML_COMMENT = re.compile(r"<!--([\s\S]*?)-->")
@@ -470,6 +609,8 @@ def scan_squeezed(scan: FileScan, clean: str) -> None:
     space-tolerant versions of the fold rules. A match only counts if it covers part of the spaced run, so normal
     text on the same line cannot trigger it."""
     translated = clean.translate(CONFUSABLE_TABLE)
+    if SQUEEZE_RUN.search(translated) is None:
+        return
     for line_number, line in enumerate(translated.split("\n"), start=1):
         runs = [(match.start(), match.end()) for match in SQUEEZE_RUN.finditer(line)]
         if not runs:
@@ -488,7 +629,8 @@ def scan_squeezed(scan: FileScan, clean: str) -> None:
         for rule in RULES["rules"]:
             if rule["id"] not in FOLD_RULES or not rule.get("compiled") or not applies(rule, scan.kind):
                 continue
-            if (rule["id"], line_number, "") in scan.seen:
+            key = (rule["id"], line_number, "")
+            if key in scan.seen and key not in scan.lowered:
                 continue
             for pattern in squeeze_patterns(rule):
                 match = next((m for m in pattern.finditer(squeezed) if any(in_run[m.start():m.end()])), None)
@@ -533,6 +675,13 @@ def scan_base64(scan: FileScan, clean: str) -> None:
 def tool_line(text: str, name: str) -> int:
     index = text.find(f'"{name}"')
     return line_of(text, index) if index >= 0 else 1
+
+
+def package_line(text: str, name: str, spec: str, fallback: int) -> int:
+    """Line of the package string inside the server's block; the server's own line when it is not found."""
+    start = text.find(f'"{name}"')
+    index = text.find(f'"{spec}"', start) if start >= 0 else -1
+    return line_of(text, index) if index >= 0 else fallback
 
 
 def scan_tools(scan: FileScan, parsed) -> None:
@@ -629,8 +778,9 @@ def scan_config(scan: FileScan, parsed) -> None:
         base = os.path.basename(command).lower()
         runner = base.replace(".cmd", "").replace(".exe", "")
         spec = package_spec(command, args)
-        if spec is not None and not is_pinned(spec, runner):
-            scan.add("HB501", line, evidence=f"server '{name}': {runner} {spec}", extra_key=name)
+        if spec is not None and not is_pinned(spec, runner) and not scan.suppressed("HB501", line):
+            scan.add("HB501", package_line(scan.text, name, spec, line),
+                     evidence=f"server '{name}': {runner} {spec}", extra_key=name)
         filesystem_like = "filesystem" in name.lower() or any("filesystem" in a.lower() for a in args)
         for arg in args:
             if is_broad_root(arg):
@@ -900,6 +1050,13 @@ def scan_paths(paths: Iterable[str | Path]) -> dict:
     for root in roots:
         prefix = "" if len(roots) == 1 else root.name + "/"
         found_skipped = []
-        files.extend((prefix + rel, text) for rel, text in collect_files(root, found_skipped))
+        found = collect_files(root, found_skipped)
+        if len(roots) > 1 and root.is_file():
+            # one of several files: report it under the path that was typed, not as README.md/README.md
+            given = root.as_posix()
+            files.extend((given, text) for _, text in found)
+            skipped.extend({"path": given, "reason": s["reason"]} for s in found_skipped)
+            continue
+        files.extend((prefix + rel, text) for rel, text in found)
         skipped.extend({"path": prefix + s["path"], "reason": s["reason"]} for s in found_skipped)
     return scan_files(files, skipped)

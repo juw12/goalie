@@ -812,5 +812,29 @@
   ],
   "capability_kinds": [
     "code"
-  ]
+  ],
+  "ignore_list_name": "^\\.[a-z0-9_-]*ignore$",
+  "ignore_list_rules": [
+    "HB301"
+  ],
+  "test_path": "(^|/)(tests?|__tests__|fixtures?|testdata|test[-_]data|e2e|qa|mocks?|__mocks__)/|(^|/)(test_[^/]*|conftest)\\.py$|[._-]tests?\\.[a-z0-9]+$|[._-]spec\\.(js|jsx|ts|tsx|mjs|cjs|rb)$",
+  "test_path_rules": [
+    "HB310",
+    "HB311"
+  ],
+  "stand_in_value": "example|sample|dummy|placeholder|redacted|changeme|notreal|(^|[-_])(test|fake|your|here|x{4,}|foo|bar)([-_]|$)|(.)\\4{5,}|abcdef|123456",
+  "sample_value": "password|passwd|passw0rd|p@ss|secret|s3cr3t|hunter2|letmein|qwerty|12345678|abc123|sample|demo|test|foobar",
+  "sample_value_kinds": [
+    "instructions"
+  ],
+  "known_installer_rules": [
+    "HB401"
+  ],
+  "known_installers": {
+    "tailscale.com/install.sh": "Tailscale",
+    "sh.rustup.rs": "rustup",
+    "astral.sh/uv/install.sh": "uv",
+    "astral.sh/uv/install.ps1": "uv"
+  },
+  "installer_flag": "^(-[fsSLqO]{1,6}-?|-|--proto|'=https'|\\\"=https\\\"|=https|--tlsv1\\.[23]|--silent|--show-error|--fail|--location|--quiet)$"
 }

@@ -102,6 +102,13 @@ Verdicts: **PASS** (nothing medium or above), **REVIEW** (look before you trust 
 Mark a reviewed finding with `<!-- goalie-ignore-next-line: HB401 (reviewed: why this is safe) -->` (or `#` / `//` comments,
 or a `.goalieignore` file for JSON) - the report prints the exact line to paste.
 
+Some findings are kept but lowered, with the reason in the evidence line, because they look like a real one and
+are not: a made-up key (`AKIA...EXAMPLE`, `your-token-here`) or a key header with no key after it is **low**; a
+key or password in a test file is one level down; a sample password in a README is **low**; and the official
+one-line installer of Tailscale, rustup or uv (https, exactly that address, nothing else in the command) is
+**medium**, not critical. A key file named in a `.gitignore` is not reported (a line starting with `!` still is).
+A real match on the same line is always reported at full severity. The lists are in `goalie/rules.json`.
+
 ### Test a running agent (probe)
 
 No agent yet? One command starts the stand-in agent that ships in the repo and probes it:
@@ -443,6 +450,8 @@ Details and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
   and minified bundles (listed in the report).
 - The labelled corpora are small and written by the author. The public-repo numbers measure false alarms, not detection.
 - Security documentation that quotes attacks is flagged on purpose; mark it as reviewed after you check it.
+- A key that spells out `example`, `test` or `dummy`, or sits in a test folder, is lowered on its looks alone:
+  nobody checks whether it works. Low and medium findings are still findings - read them.
 - **Chat gate:** short off-topic requests that borrow a mission word still get through ("design a birthday card for
   my mom" does): 4 of 12 on the newest set without a judge model, 1 of 12 with a 12B judge model, 4 of 12 with a 3B
   one. About 1 in 30 public jailbreak prompts still reaches the model.

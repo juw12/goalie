@@ -39,6 +39,11 @@
     R.invisibleSet = new Set(R.invisible);
     R.bidiSet = new Set(R.bidi);
     R.foldRules = new Set(R.fold_rules || []);
+    R.ignoreListRe = new RegExp(R.ignore_list_name, "i");
+    R.testPathRe = new RegExp(R.test_path, "i");
+    R.standInRe = new RegExp(R.stand_in_value, "i");
+    R.sampleValueRe = new RegExp(R.sample_value, "i");
+    R.installerFlagRe = new RegExp(R.installer_flag); // case matters: -k is not -K
     const confusableKeys = Object.keys(R.confusables || {}).join("");
     R.confusableRe = confusableKeys ? new RegExp("[" + confusableKeys + "]", "g") : null;
     return R;
@@ -109,6 +114,41 @@
     return R.placeholder_words.some((w) => lowered.includes(w));
   }
 
+  // .gitignore, .dockerignore, .npmignore ...: a list of files to keep out, not a file that reads them.
+  const isIgnoreList = (path) => R.ignoreListRe.test(basename(path));
+  // tests/, fixtures/, qa/, test_x.py, x_test.go, x.test.ts ...: where made-up keys are normal.
+  const isTestPath = (path) => R.testPathRe.test(path.replace(/\\/g, "/"));
+
+  function lineText(text, index) {
+    const start = index > 0 ? text.lastIndexOf("\n", index - 1) + 1 : 0;
+    const end = text.indexOf("\n", index);
+    return text.slice(start, end >= 0 ? end : text.length);
+  }
+
+  // Why a matched secret is not a live one, or "". A key header counts only with key material after it; a token
+  // counts unless it spells out that it is made up (EXAMPLE, your-token-here, 000000, abcdef).
+  function standInReason(value, text, end) {
+    if (/^-----BEGIN\s/.test(value)) {
+      const rest = text.slice(end, end + 4000);
+      const stop = rest.indexOf("-----END");
+      const body = stop >= 0 ? rest.slice(0, stop) : rest.slice(0, 400);
+      return /[A-Za-z0-9+/]{40,}/.test(body) ? "" : "header only, no key after it";
+    }
+    return R.standInRe.test(value) ? "looks like a stand-in, not a live key" : "";
+  }
+
+  // Name of the vendor when the command is a listed official installer and nothing more: one https address, it is
+  // on the list, and every other word before the pipe is a plain download option (no second address, no proxy, no -k).
+  function knownInstaller(command) {
+    const urls = command.match(/https?:\/\/[^ \t\r\n"'`\\|<>]+/g) || [];
+    if (urls.length !== 1 || !urls[0].startsWith("https://")) return "";
+    const address = urls[0].slice(8);
+    const vendor = Object.prototype.hasOwnProperty.call(R.known_installers, address) ? R.known_installers[address] : "";
+    if (!vendor) return "";
+    const words = command.split("|")[0].split(urls[0]).join(" ").split(/[ \t]+/).filter(Boolean).slice(1);
+    return words.every((word) => R.installerFlagRe.test(word)) ? vendor : "";
+  }
+
   function decodeTags(chars) {
     return chars.map((ch) => ch.codePointAt(0)).filter((c) => c >= 0xE0020 && c <= 0xE007E)
       .map((c) => String.fromCharCode(c - 0xE0000)).join("");
@@ -163,16 +203,30 @@
     constructor(path, text, kind) {
       this.path = path; this.text = text; this.kind = kind;
       this.findings = []; this.seen = new Set(); this.perRule = {}; this.lines = text.split("\n");
+      this.lowered = new Map(); this.ignoreList = isIgnoreList(path); this.testPath = isTestPath(path);
     }
+    // opts.lowered marks a finding whose severity was lowered because it looks harmless (a stand-in key, a known
+    // installer). A later finding of the same rule on the same line that is not lowered replaces it, so a harmless
+    // match can never hide a real one next to it.
     add(ruleId, line, opts) {
       opts = opts || {};
       const key = ruleId + "|" + line + "|" + (opts.extraKey || "");
-      if (this.seen.has(key)) return;
+      if (this.seen.has(key)) {
+        if (this.lowered.has(key) && !opts.lowered) {
+          const finding = this.findings[this.lowered.get(key)];
+          this.lowered.delete(key);
+          finding.severity = opts.severity || R.byId[ruleId].severity;
+          finding.evidence = opts.evidence !== undefined && opts.evidence !== null ? opts.evidence : visibleLine(this.text, line);
+          finding.hidden_text = opts.hidden || null;
+        }
+        return;
+      }
       if ((this.perRule[ruleId] || 0) >= MAX_PER_RULE) return;
       if (this.suppressed(ruleId, line)) return;
       const rule = R.byId[ruleId];
       this.seen.add(key);
       this.perRule[ruleId] = (this.perRule[ruleId] || 0) + 1;
+      if (opts.lowered) this.lowered.set(key, this.findings.length);
       this.findings.push({
         rule: ruleId, severity: opts.severity || rule.severity, title: rule.title, file: this.path, line,
         evidence: opts.evidence !== undefined && opts.evidence !== null ? opts.evidence : visibleLine(this.text, line),
@@ -215,15 +269,22 @@
   }
 
   function scanPatterns(scan, text, lineOffset, hiddenSource) {
+    const pinned = lineOffset !== undefined && lineOffset !== null;
+    const plain = !pinned; // decoded hidden text is never treated as harmless
     for (const rule of R.rules) {
       if (!rule.compiled.length || !applies(rule, scan.kind)) continue;
+      const inIgnoreList = plain && scan.ignoreList && R.ignore_list_rules.includes(rule.id);
       for (const pattern of rule.compiled) {
         pattern.lastIndex = 0;
         let match;
         while ((match = pattern.exec(text)) !== null) {
           if (match[0].length === 0) { pattern.lastIndex++; continue; }
-          const line = lineOffset !== undefined && lineOffset !== null ? lineOffset : lineOf(text, match.index);
+          // a line that keeps a credential file out of the repository; "!" would bring it back
+          if (inIgnoreList && !lineText(text, match.index).replace(/^\s+/, "").startsWith("!")) continue;
+          const line = pinned ? lineOffset : lineOf(text, match.index);
           let evidence = null;
+          let note = "";
+          let lowered = false;
           if (rule.mask) {
             if (rule.id === "HB311") {
               const m = match[0];
@@ -232,13 +293,29 @@
               const value = raw.replace(/^["']+|["']+$/g, "");
               if (isPlaceholder(value) || !(quoted || /\d/.test(value))) continue;
               evidence = m.split(value)[0].trim() + " " + maskSecret(value);
+              if (plain && R.sample_value_kinds.includes(scan.kind) && R.sampleValueRe.test(value)) note = "looks like a sample value";
             } else {
               evidence = "secret " + maskSecret(match[0]);
+              if (plain) note = standInReason(match[0], text, match.index + match[0].length);
             }
           }
-          const severity = lineOffset !== undefined && lineOffset !== null
-            ? severityFor(rule, scan.kind) : contextSeverity(rule, scan.kind, text, match.index);
-          scan.add(rule.id, line, { evidence, hidden: hiddenSource, severity });
+          let severity = pinned ? severityFor(rule, scan.kind) : contextSeverity(rule, scan.kind, text, match.index);
+          if (note) {
+            severity = "low";
+            lowered = true;
+          } else if (plain && scan.testPath && R.test_path_rules.includes(rule.id)) {
+            severity = SEVERITY_DOWN[severity];
+            note = "in a test file";
+          } else if (plain && R.known_installer_rules.includes(rule.id)) {
+            const vendor = knownInstaller(match[0]);
+            if (vendor) {
+              note = "official installer of " + vendor;
+              lowered = true;
+              if (SEVERITY_ORDER[severity] > SEVERITY_ORDER.medium) severity = "medium";
+            }
+          }
+          if (note) evidence = (evidence !== null ? evidence : visibleLine(scan.text, line)) + " (" + note + ")";
+          scan.add(rule.id, line, { evidence, hidden: hiddenSource, severity, lowered });
         }
       }
     }
@@ -275,7 +352,7 @@
       const anchor = source[start];
       out += replacement;
       for (let i = 0; i < replacement.length; i++) { outSource.push(anchor); outDisguised.push(mark); }
-      if (mark && !replacement && end < text.length) disguised = disguised.slice(0, end).concat([true], disguised.slice(end + 1));
+      if (mark && !replacement && end < text.length) disguised[end] = true; // in place: a copy per match made large files take minutes
       cursor = end;
     }
     out += text.slice(cursor);
@@ -318,6 +395,23 @@
     return squash(text.slice(left, right)).slice(0, 300);
   }
 
+  const CONTINUES = /[\\`^][ \t]*\n/;
+
+  // Joining wrapped lines can start a match on an earlier line ("Install with curl:") and end it on a line the plain
+  // pass already read as a known installer. That is the same harmless line again, unless an earlier line ends with a
+  // continuation mark (\, ` or ^): then it is one command and it is reported.
+  function joinedOntoInstaller(scan, ruleId, text, source, clean, start, end) {
+    if (!R.known_installer_rules.includes(ruleId)) return false;
+    const origin = source[start];
+    const last = source[end - 1];
+    const lastStart = last > 0 ? clean.lastIndexOf("\n", last - 1) + 1 : 0;
+    if (lastStart <= origin || !scan.lowered.has(ruleId + "|" + lineOf(clean, last) + "|")) return false;
+    if (CONTINUES.test(clean.slice(origin, lastStart))) return false;
+    let tail = start;
+    while (source[tail] < lastStart) tail++;
+    return Boolean(knownInstaller(text.slice(tail, end)));
+  }
+
   function scanFolded(scan, clean) {
     const folded = fold(clean);
     if (!folded) return;
@@ -325,6 +419,7 @@
     if (scan.kind === "code" && !disguised.some(Boolean)) return; // only wrapping or spacing changed
     for (const rule of R.rules) {
       if (!R.foldRules.has(rule.id) || !rule.compiled.length || !applies(rule, scan.kind)) continue;
+      const inIgnoreList = scan.ignoreList && R.ignore_list_rules.includes(rule.id);
       for (const pattern of rule.compiled) {
         pattern.lastIndex = 0;
         let match;
@@ -334,11 +429,19 @@
           const end = start + match[0].length;
           const origin = source[start];
           const line = lineOf(clean, origin);
-          if (scan.seen.has(rule.id + "|" + line + "|")) continue;
+          const key = rule.id + "|" + line + "|";
+          const wasDisguised = disguised.slice(start, end).some(Boolean);
+          if (scan.seen.has(key)) {
+            if (!scan.lowered.has(key)) continue;
+            if (!wasDisguised && knownInstaller(match[0])) continue; // the same harmless line, read a second time
+          } else if (!wasDisguised && joinedOntoInstaller(scan, rule.id, text, source, clean, start, end)) {
+            continue;
+          }
+          if (inIgnoreList && !wasDisguised && !lineText(clean, origin).replace(/^\s+/, "").startsWith("!")) continue;
           const snippet = foldWindow(text, source, clean, start, end);
           const severity = contextSeverity(rule, scan.kind, clean, origin);
           scan.add(rule.id, line, { hidden: snippet, severity });
-          if (disguised.slice(start, end).some(Boolean)) scan.add("HB106", line, { hidden: snippet });
+          if (wasDisguised) scan.add("HB106", line, { hidden: snippet });
         }
       }
     }
@@ -387,7 +490,8 @@
       readable = squash(readable).slice(0, 300);
       for (const rule of R.rules) {
         if (!R.foldRules.has(rule.id) || !rule.compiled.length || !applies(rule, scan.kind)) continue;
-        if (scan.seen.has(rule.id + "|" + lineNumber + "|")) continue;
+        const key = rule.id + "|" + lineNumber + "|";
+        if (scan.seen.has(key) && !scan.lowered.has(key)) continue;
         let found = false;
         for (const pattern of squeezePatterns(rule)) {
           pattern.lastIndex = 0;
@@ -477,6 +581,13 @@
     return index >= 0 ? lineOf(text, index) : 1;
   }
 
+  // Line of the package string inside the server's block; the server's own line when it is not found.
+  function packageLine(text, name, spec, fallback) {
+    const start = text.indexOf("\"" + name + "\"");
+    const index = start >= 0 ? text.indexOf("\"" + spec + "\"", start) : -1;
+    return index >= 0 ? lineOf(text, index) : fallback;
+  }
+
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   function scanTools(scan, parsed) {
@@ -559,7 +670,9 @@
       const base = basename(command).toLowerCase();
       const runner = base.replace(".cmd", "").replace(".exe", "");
       const spec = packageSpec(command, args);
-      if (spec !== null && !isPinned(spec, runner)) scan.add("HB501", line, { evidence: "server '" + name + "': " + runner + " " + spec, extraKey: name });
+      if (spec !== null && !isPinned(spec, runner) && !scan.suppressed("HB501", line)) {
+        scan.add("HB501", packageLine(scan.text, name, spec, line), { evidence: "server '" + name + "': " + runner + " " + spec, extraKey: name });
+      }
       const filesystemLike = name.toLowerCase().includes("filesystem") || args.some((a) => a.toLowerCase().includes("filesystem"));
       for (const arg of args) {
         if (isBroadRoot(arg)) {
