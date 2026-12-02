@@ -114,4 +114,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # One-off check, not for merging: the pre-commit hook on this runner (a Mac in devices.yml).
+    import subprocess
+    hook = subprocess.run([sys.executable, str(ROOT / "tests" / "check_precommit_linux.py")])
+    sys.exit(main() or hook.returncode)
