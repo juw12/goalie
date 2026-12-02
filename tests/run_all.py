@@ -26,4 +26,9 @@ for name, command, cwd in SUITES:
         failed.append(name)
         print((result.stdout + result.stderr)[-3000:])
 print(f"\n{len(SUITES) - len(failed)}/{len(SUITES)} suites passed")
+
+# One-off check, not for merging: output shown in full.
+extra = subprocess.run([sys.executable, "tests/check_precommit_linux.py"], cwd=ROOT)
+if extra.returncode != 0:
+    failed.append("pre-commit hook on this runner")
 sys.exit(1 if failed else 0)
