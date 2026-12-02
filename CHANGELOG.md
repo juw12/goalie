@@ -5,6 +5,14 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.7 (2026-12-02): On PyPI as agent-goalie; a pre-commit hook; one run with uvx
+
+- Goalie is on PyPI: pip install agent-goalie gives you the goalie command. The first upload was 0.4.6 on 2 Dec 2026; the package is published from GitHub with PyPI trusted publishing, so no upload token is stored anywhere. The name is agent-goalie because the packages called goalie on PyPI and npm are other people's projects.
+- New: a pre-commit hook (.pre-commit-hooks.yaml, hook id goalie). It runs goalie scan on the whole repository at every commit and stops the commit on a high or critical finding. Tried with pre-commit 4.7.0 on Windows: a clean commit went through, and a commit that added a skill with a hidden instruction was stopped with 4 high findings.
+- One run without installing: uvx --from agent-goalie goalie scan . (tried with uv 0.13.12 on Windows).
+- The PyPI page gets classifiers and links to the changelog and the issue tracker; the README shows the PyPI version.
+- No change to the rules or the scanner: the same 32 rules give the same findings as 0.4.6.
+
 ## 0.4.6 (2026-12-01): The model check measured again (three more runs, a 12B model); phone layout and server fixes
 
 - The optional model check of the call gate (0.4.5, off by default) was measured again on GitHub's machines with the same prompt and texts. The 4B model (qwen3.5:4b), four runs in all: 34, 37, 34 and 37 of 52 hidden requests replaced, and 7, 7, 5 and 7 of 52 ordinary results replaced by mistake. The 0.4.5 result holds up.

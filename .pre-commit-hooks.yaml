@@ -1,0 +1,8 @@
+- id: goalie
+  name: Goalie scan
+  description: Check AI agent skills, MCP configs and tool lists for hidden instructions, tool poisoning, secrets and risky commands.
+  entry: goalie scan
+  language: python
+  args: ["."]
+  pass_filenames: false
+  always_run: true
