@@ -1,5 +1,9 @@
 # Goalie
 
+[![PyPI](https://img.shields.io/pypi/v/agent-goalie)](https://pypi.org/project/agent-goalie/)
+[![CI](https://github.com/juw12/goalie/actions/workflows/ci.yml/badge.svg)](https://github.com/juw12/goalie/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Stops the shots aimed at your AI agent.**
 
 *Goalie was called Hexbane until v0.4.0. Old commands, settings and links keep working - see [Background](#background).*
@@ -69,16 +73,17 @@ Python 3.10+, standard library only. No install, no model download, no network c
 > ```bash
 > pip install agent-goalie                             # gives you the goalie command
 > goalie scan path/to/skill-or-repo
-> # other ways: straight from this repository, or the wheel attached to the 0.4.6 release
+> uvx --from agent-goalie goalie scan .                # one run with uv, nothing left installed
+> # other ways: straight from this repository, or the wheel attached to the 0.4.7 release
 > pip install git+https://github.com/juw12/goalie
-> pip install https://github.com/juw12/goalie/releases/download/v0.4.6/agent_goalie-0.4.6-py3-none-any.whl
+> pip install https://github.com/juw12/goalie/releases/download/v0.4.7/agent_goalie-0.4.7-py3-none-any.whl
 > ```
 >
 > The pip install has the scanner, lock, fix, call gate and probe. The chat-gate server (`goalie serve`) and the
 > web app run from a clone. The package is published from GitHub by `.github/workflows/publish.yml` with PyPI
 > trusted publishing, so no upload token is stored anywhere. The first upload was 0.4.6 on 2 Dec 2026, built from
 > the main branch, where the `goalie` package is the same as at the v0.4.6 tag. You can also get Goalie by cloning,
-> as below, or with the GitHub Action.
+> as below, with the GitHub Action, or as a [pre-commit hook](#pre-commit-hook).
 
 ```bash
 git clone https://github.com/juw12/goalie && cd goalie
@@ -220,13 +225,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: juw12/goalie@v0.4.6
+      - uses: juw12/goalie@v0.4.7
         with:
           path: .
           fail-on: high
 ```
 
 Findings show up in **Security > Code scanning** and on the pull request.
+
+### pre-commit hook
+
+For [pre-commit](https://pre-commit.com) users: the scan runs on every commit and stops the commit on a high or
+critical finding.
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/juw12/goalie
+    rev: v0.4.7
+    hooks:
+      - id: goalie
+```
+
+It scans the whole repository, not only the changed files (about 5 seconds for this repository, 68 files, on a
+laptop). To scan one folder or change the level, set `args`, for example `args: [skills, --fail-on, critical]`.
 
 ### Server (call gate + chat gate)
 
