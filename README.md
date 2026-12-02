@@ -62,22 +62,23 @@ The browser and Python scanners give identical findings on every test corpus.
 
 Python 3.10+, standard library only. No install, no model download, no network calls.
 
-> **Not on PyPI or npm.** The packages called `goalie` there are other people's projects (a code checker and a
-> research assistant). `pip install goalie` and `npx goalie` do not give you this tool. Get it by cloning, as below,
-> with the GitHub Action, or with pip straight from this repository:
+> **On PyPI the package is `agent-goalie`, not `goalie`.** The packages called `goalie` on PyPI and npm are other
+> people's projects (a code checker and a research assistant). `pip install goalie` and `npx goalie` do not give
+> you this tool.
 >
 > ```bash
-> pip install git+https://github.com/juw12/goalie     # installs the package agent-goalie and a goalie command
-> # or, without git, the wheel built for the 0.4.6 release:
-> pip install https://github.com/juw12/goalie/releases/download/v0.4.6/agent_goalie-0.4.6-py3-none-any.whl
+> pip install agent-goalie                             # gives you the goalie command
 > goalie scan path/to/skill-or-repo
+> # other ways: straight from this repository, or the wheel attached to the 0.4.6 release
+> pip install git+https://github.com/juw12/goalie
+> pip install https://github.com/juw12/goalie/releases/download/v0.4.6/agent_goalie-0.4.6-py3-none-any.whl
 > ```
 >
 > The pip install has the scanner, lock, fix, call gate and probe. The chat-gate server (`goalie serve`) and the
-> web app run from a clone. A workflow that builds the package `agent-goalie`, installs the built wheel on a clean
-> machine and can publish it to PyPI is in the repository (`.github/workflows/publish.yml`); its build and install
-> steps pass. The wheel and the source archive it built from the v0.4.6 tag are attached to
-> [that release](https://github.com/juw12/goalie/releases/tag/v0.4.6). Nothing has been published on PyPI yet.
+> web app run from a clone. The package is published from GitHub by `.github/workflows/publish.yml` with PyPI
+> trusted publishing, so no upload token is stored anywhere. The first upload was 0.4.6 on 2 Dec 2026, built from
+> the main branch, where the `goalie` package is the same as at the v0.4.6 tag. You can also get Goalie by cloning,
+> as below, or with the GitHub Action.
 
 ```bash
 git clone https://github.com/juw12/goalie && cd goalie
