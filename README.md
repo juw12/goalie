@@ -159,8 +159,8 @@ repos:
 - **A false alarm:** add the same reviewed line and commit again. To change the level or scan one folder,
   set `args`, for example `args: [skills, --fail-on, critical]`.
 
-It scans the whole repository, not only the changed files (about 5 seconds for this repository, 68 files, on a
-laptop). Tried with pre-commit 4.6 and 4.7 on Windows, Linux and macOS (2 Dec 2026): a commit that adds a skill with a
+It scans the whole repository, not only the changed files (about 5 seconds for this repository, about 70 files, on
+a laptop). Tried with pre-commit 4.6 and 4.7 on Windows, Linux and macOS (2 Dec 2026): a commit that adds a skill with a
 hidden instruction is stopped, a clean one goes through.
 
 ### While the agent runs (call gate, chat gate, proxy)
