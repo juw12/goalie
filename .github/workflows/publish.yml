@@ -1,11 +1,11 @@
 name: Publish to PyPI
 
 # Builds the package agent-goalie, checks it and installs the built wheel on a clean machine. With "upload"
-# ticked it then publishes to PyPI by trusted publishing: no token is stored anywhere. That needs one form
-# filled in once on pypi.org by the account owner (Your projects -> Publishing -> add a pending publisher):
+# ticked it then publishes to PyPI by trusted publishing: no token is stored anywhere. PyPI knows this
+# workflow as the publisher of the project (set up on 2 Dec 2026 under Your projects -> Publishing):
 #   PyPI project name: agent-goalie    Owner: juw12    Repository: goalie
 #   Workflow name: publish.yml         Environment: pypi
-# Until then the upload step is refused by PyPI and nothing is published. Started by hand only.
+# Renaming this file or the environment breaks the upload until that form is changed too. Started by hand only.
 on:
   workflow_dispatch:
     inputs:
