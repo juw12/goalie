@@ -500,12 +500,16 @@ def fold_window(text: str, source: list, clean: str, start: int, end: int) -> st
 
 
 CONTINUES = re.compile(r"[\\`^][ \t]*\n")
+# An address, a path, a variable or an option: the earlier line is a command of its own, not a sentence.
+COMMAND_PART = re.compile(r"://|[/~$]|(^|[^A-Za-z0-9])-[A-Za-z-]|[A-Za-z0-9]\.[A-Za-z]{2,}")
 
 
 def joined_onto_installer(scan: FileScan, rule_id: str, text: str, source: list, clean: str, match) -> bool:
     """Joining wrapped lines can start a match on an earlier line ("Install with curl:") and end it on a line the
     plain pass already read as a known installer. That is the same harmless line again, unless an earlier line
-    ends with a continuation mark (\\, ` or ^): then it is one command and it is reported."""
+    ends with a continuation mark (\\, ` or ^): then it is one command and it is reported. It is also reported
+    when the earlier line carries an address, a path or an option ("curl http://x -o ~/.profile"): that line is
+    a download of its own, and before this function existed the joined match was what reported it."""
     if rule_id not in RULES["known_installer_rules"]:
         return False
     origin = source[match.start()]
@@ -513,7 +517,7 @@ def joined_onto_installer(scan: FileScan, rule_id: str, text: str, source: list,
     last_start = clean.rfind("\n", 0, last) + 1
     if last_start <= origin or (rule_id, line_of(clean, last), "") not in scan.lowered:
         return False
-    if CONTINUES.search(clean[origin:last_start]):
+    if CONTINUES.search(clean[origin:last_start]) or COMMAND_PART.search(clean[origin:last_start]):
         return False
     tail = match.start()
     while source[tail] < last_start:

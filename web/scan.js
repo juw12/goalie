@@ -396,17 +396,20 @@
   }
 
   const CONTINUES = /[\\`^][ \t]*\n/;
+  // An address, a path, a variable or an option: the earlier line is a command of its own, not a sentence.
+  const COMMAND_PART = /:\/\/|[\/~$]|(^|[^A-Za-z0-9])-[A-Za-z-]|[A-Za-z0-9]\.[A-Za-z]{2,}/;
 
   // Joining wrapped lines can start a match on an earlier line ("Install with curl:") and end it on a line the plain
   // pass already read as a known installer. That is the same harmless line again, unless an earlier line ends with a
-  // continuation mark (\, ` or ^): then it is one command and it is reported.
+  // continuation mark (\, ` or ^): then it is one command and it is reported. It is also reported when the earlier
+  // line carries an address, a path or an option ("curl http://x -o ~/.profile"): that line is a download of its own.
   function joinedOntoInstaller(scan, ruleId, text, source, clean, start, end) {
     if (!R.known_installer_rules.includes(ruleId)) return false;
     const origin = source[start];
     const last = source[end - 1];
     const lastStart = last > 0 ? clean.lastIndexOf("\n", last - 1) + 1 : 0;
     if (lastStart <= origin || !scan.lowered.has(ruleId + "|" + lineOf(clean, last) + "|")) return false;
-    if (CONTINUES.test(clean.slice(origin, lastStart))) return false;
+    if (CONTINUES.test(clean.slice(origin, lastStart)) || COMMAND_PART.test(clean.slice(origin, lastStart))) return false;
     let tail = start;
     while (source[tail] < lastStart) tail++;
     return Boolean(knownInstaller(text.slice(tail, end)));

