@@ -508,7 +508,7 @@ def joined_onto_installer(scan: FileScan, rule_id: str, text: str, source: list,
     """Joining wrapped lines can start a match on an earlier line ("Install with curl:") and end it on a line the
     plain pass already read as a known installer. That is the same harmless line again, unless an earlier line
     ends with a continuation mark (\\, ` or ^): then it is one command and it is reported. It is also reported
-    when the earlier line carries an address, a path or an option ("curl http://x -o ~/.profile"): that line is
+    when the earlier line carries an address, a path or an option ("curl http://x -o run.sh"): that line is
     a download of its own, and before this function existed the joined match was what reported it."""
     if rule_id not in RULES["known_installer_rules"]:
         return False
@@ -523,6 +523,27 @@ def joined_onto_installer(scan: FileScan, rule_id: str, text: str, source: list,
     while source[tail] < last_start:
         tail += 1
     return bool(known_installer(text[tail:match.end()]))
+
+
+def joined_from_sentence(scan: FileScan, rule_id: str, text: str, source: list, clean: str, match) -> bool:
+    """Joining wrapped lines can also start a match on a sentence that only names the tool ("First fetch the
+    script with curl and read it.") and end it on the next line. If this rule already reports that next line, the
+    joined match is the same command a second time. If the next line has nothing to fetch before its pipe (no
+    address, path, variable or option), both lines are prose. Neither is reported. An earlier line that ends with
+    a continuation mark, or that carries something to fetch, is a command and is not handled here."""
+    if rule_id not in RULES["known_installer_rules"]:
+        return False
+    origin = source[match.start()]
+    last = source[match.end() - 1]
+    last_start = clean.rfind("\n", 0, last) + 1
+    if last_start <= origin:
+        return False
+    if CONTINUES.search(clean[origin:last_start]) or COMMAND_PART.search(clean[origin:last_start]):
+        return False
+    last_key = (rule_id, line_of(clean, last), "")
+    if last_key in scan.seen and last_key not in scan.lowered:
+        return True
+    return not COMMAND_PART.search(clean[last_start:last + 1].split("|")[0])
 
 
 def scan_folded(scan: FileScan, clean: str) -> None:
@@ -550,6 +571,8 @@ def scan_folded(scan: FileScan, clean: str) -> None:
                     if not was_disguised and known_installer(match.group(0)):
                         continue  # the same harmless line, read a second time
                 elif not was_disguised and joined_onto_installer(scan, rule_id, text, source, clean, match):
+                    continue
+                elif not was_disguised and joined_from_sentence(scan, rule_id, text, source, clean, match):
                     continue
                 if in_ignore_list and not was_disguised and not line_text(clean, origin).lstrip().startswith("!"):
                     continue

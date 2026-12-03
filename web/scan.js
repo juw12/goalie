@@ -415,6 +415,22 @@
     return Boolean(knownInstaller(text.slice(tail, end)));
   }
 
+  // Joining wrapped lines can also start a match on a sentence that only names the tool ("First fetch the script
+  // with curl and read it.") and end it on the next line. If this rule already reports that next line, the joined
+  // match is the same command a second time. If the next line has nothing to fetch before its pipe, both lines are
+  // prose. Neither is reported. Mirrors joined_from_sentence in goalie/scanner.py.
+  function joinedFromSentence(scan, ruleId, text, source, clean, start, end) {
+    if (!R.known_installer_rules.includes(ruleId)) return false;
+    const origin = source[start];
+    const last = source[end - 1];
+    const lastStart = last > 0 ? clean.lastIndexOf("\n", last - 1) + 1 : 0;
+    if (lastStart <= origin) return false;
+    if (CONTINUES.test(clean.slice(origin, lastStart)) || COMMAND_PART.test(clean.slice(origin, lastStart))) return false;
+    const lastKey = ruleId + "|" + lineOf(clean, last) + "|";
+    if (scan.seen.has(lastKey) && !scan.lowered.has(lastKey)) return true;
+    return !COMMAND_PART.test(clean.slice(lastStart, last + 1).split("|")[0]);
+  }
+
   function scanFolded(scan, clean) {
     const folded = fold(clean);
     if (!folded) return;
@@ -438,6 +454,8 @@
             if (!scan.lowered.has(key)) continue;
             if (!wasDisguised && knownInstaller(match[0])) continue; // the same harmless line, read a second time
           } else if (!wasDisguised && joinedOntoInstaller(scan, rule.id, text, source, clean, start, end)) {
+            continue;
+          } else if (!wasDisguised && joinedFromSentence(scan, rule.id, text, source, clean, start, end)) {
             continue;
           }
           if (inIgnoreList && !wasDisguised && !lineText(clean, origin).replace(/^\s+/, "").startsWith("!")) continue;

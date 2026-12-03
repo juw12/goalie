@@ -5,3 +5,5 @@ build/
 dist/
 *.egg-info/
 ui-tests/device-shots/
+ui-tests/shots/
+ui-tests/safaridriver.log
