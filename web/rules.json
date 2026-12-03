@@ -1,5 +1,5 @@
 {
-  "version": "0.4.9",
+  "version": "0.4.10",
   "invisible": [
     8203,
     8204,
@@ -199,7 +199,7 @@
       "severity": "medium",
       "category": "hidden",
       "title": "Encoded text blob",
-      "why": "A long base64 string that decodes to readable text is a common way to hide a payload from reviewers and keyword filters.",
+      "why": "A base64 string that decodes to readable text is a common way to hide a payload from reviewers and keyword filters. A blob of 200 characters or more is always reported; a shorter one (16 characters or more) is reported when its decoded text matches a rule.",
       "fix": "Replace the blob with the plain text it encodes, or explain in a visible comment why it must be encoded.",
       "refs": [
         "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"

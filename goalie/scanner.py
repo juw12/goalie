@@ -612,7 +612,8 @@ def scan_hidden_chars(scan: FileScan) -> None:
 
 
 HTML_COMMENT = re.compile(r"<!--([\s\S]*?)-->")
-BASE64_BLOB = re.compile(r"[A-Za-z0-9+/]{200,}={0,2}")
+BASE64_BLOB = re.compile(r"[A-Za-z0-9+/]{16,}={0,2}")
+BASE64_ALWAYS = 200  # readable blobs this long are reported as such; shorter ones only when a rule matches their text
 
 
 # ---------------------------------------------------------------- letter-spaced text (squeeze pass)
@@ -679,24 +680,41 @@ def scan_comments(scan: FileScan, clean: str) -> None:
             scan.add("HB104", line_of(clean, match.start()), hidden=" ".join(body.split())[:300])
 
 
-def scan_base64(scan: FileScan, clean: str) -> None:
-    for match in BASE64_BLOB.finditer(clean):
-        blob = match.group(0)
+def decode_base64_text(blob: str) -> Optional[str]:
+    """The readable text inside a run of base64 characters, or None.
+
+    Tries the four possible starting points, so a blob glued to a short word or path is still read.
+    """
+    core = blob.rstrip("=")
+    for offset in range(4):
+        piece = core[offset:]
+        if len(piece) < 16 or len(piece) % 4 == 1:
+            continue
         try:
-            decoded = base64.b64decode(blob + "=" * (-len(blob) % 4), validate=False)
+            decoded = base64.b64decode(piece + "=" * (-len(piece) % 4), validate=False)
         except (binascii.Error, ValueError):
             continue
         if not decoded:
             continue
         printable = sum(1 for b in decoded if 32 <= b < 127 or b in (9, 10, 13))
-        if printable / len(decoded) < 0.9:
+        if printable / len(decoded) >= 0.9:
+            return decoded.decode("latin-1")
+    return None
+
+
+def scan_base64(scan: FileScan, clean: str) -> None:
+    for match in BASE64_BLOB.finditer(clean):
+        blob = match.group(0)
+        text = decode_base64_text(blob)
+        if text is None:
             continue
-        text = decoded.decode("latin-1")
         line = line_of(clean, match.start())
         before = len(scan.findings)
         scan_patterns(scan, text, line_offset=line, hidden_source=" ".join(text.split())[:300])
-        severity = "high" if len(scan.findings) > before else None
-        scan.add("HB105", line, hidden=" ".join(text.split())[:300], severity=severity)
+        matched = len(scan.findings) > before
+        if not matched and len(blob.rstrip("=")) < BASE64_ALWAYS:
+            continue  # a short readable blob with nothing risky in it: an ID, a greeting, a test value
+        scan.add("HB105", line, hidden=" ".join(text.split())[:300], severity="high" if matched else None)
 
 
 def tool_line(text: str, name: str) -> int:
