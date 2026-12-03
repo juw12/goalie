@@ -16,8 +16,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 
 from goalie.scanner import collect_files, scan_files  # noqa: E402
+from harmless_cases import all_files as harmless_files  # noqa: E402
 
 
 
@@ -46,6 +48,11 @@ def corpus_sets(extra: list[str]) -> dict:
         ("ignore/old-next-line.sh", "# hexbane-ignore-next-line\n" + risky + "\n"),
         ("ignore/old-not-next-line.sh", "# hexbane-ignore\n" + risky + "\n"),
     ]
+    # stand-in keys, official installers, ignore lists and test files: lowered the same way in both scanners
+    sets["harmless-lookalikes"] = harmless_files()
+    config = json.dumps({"mcpServers": {"files": {"command": "npx", "args": ["-y", "@scope/files@latest"]},
+                                        "search": {"command": "uvx", "args": ["search-tool"]}}}, indent=2)
+    sets["config-lines"] = [("lines/mcp.json", config), ("lines/one-line.json", " ".join(config.split()))]
     for folder in extra:
         sets[Path(folder).name] = collect_files(Path(folder))
     return sets

@@ -111,6 +111,13 @@ goalie rules                                         # every rule with why and h
   `<!-- goalie-ignore-next-line: HB401 (reviewed: why this is safe) -->` (`#` and `//` comments work too, and a
   `.goalieignore` file for JSON). `--format markdown` prints that line ready to paste. Documentation that quotes
   an attack is flagged on purpose; mark it after you read it.
+- **Lowered, not hidden:** some findings are kept but lowered, with the reason in the evidence line, because they
+  look like a real one and are not: a made-up key (`AKIA...EXAMPLE`, `your-token-here`) or a key header with no key
+  after it is **low**; a key or password in a test file is one level down; a sample password in a README is
+  **low**; and the official one-line installer of Tailscale, rustup or uv (https, exactly that address, nothing
+  else in the command) is **medium**, not critical. A key file named in a `.gitignore` is not reported (a line
+  starting with `!` still is). A real match on the same line is always reported at full severity. The lists are
+  in `goalie/rules.json`.
 - **Other ways to get it:** `uvx --from agent-goalie goalie scan .` (one run with uv, nothing left installed),
   `pip install git+https://github.com/juw12/goalie`, the wheel on the
   [0.4.7 release](https://github.com/juw12/goalie/releases/tag/v0.4.7), or a clone (then write `python -m goalie`
@@ -290,6 +297,8 @@ Read these before relying on it. The long version, with every number, is in [doc
   look-alike letters 23 of 25).
 - **It reads text.** It does not run code, follow URLs, download packages or look inside binaries, and it skips
   files over 2 MB and minified bundles (listed in the report).
+- **Lowered findings:** a key that spells out `example`, `test` or `dummy`, or sits in a test folder, is lowered on
+  its looks alone: nobody checks whether it works. Low and medium findings are still findings - read them.
 - **Chat gate:** about 1 in 30 public jailbreak prompts still reaches the model, and short off-topic requests that
   borrow a mission word are answered about one time in three without a judge model.
 - **Images:** only images are removed from replies, not links, and only in the proxy (no streaming). An agent that
