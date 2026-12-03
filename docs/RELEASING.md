@@ -24,12 +24,20 @@ python scripts/bump_version.py 0.4.12 --title "Short headline" --change "First l
 | every pull request | tests, browser parity, self-scan | `.github/workflows/ci.yml` |
 | every pull request | new and gone findings against the newest version on PyPI (this repo + anthropics/skills) and the time on three 1 MB files, in the run summary; fails only when a scan takes over a minute | job "Compare with the last release", `tools/compare_release.py` |
 | merge that changes `goalie/rules.json` to a version with no tag | build, clean install of the wheel, upload to PyPI, tag `vX`, GitHub release with title and notes from `CHANGELOG.md` and the uploaded wheel and source archive, then the new version is installed from PyPI on Linux, Windows and Mac and must find what the checkout finds | `.github/workflows/publish.yml`, `scripts/release_notes.py` |
+| within two hours of a release | the author's GitHub profile and the portfolio card name the newest release | `building.yml` in juw12/juw12, `release-lines.yml` in juw12/projects (the card shows it at the next card sync in juw12/portfolio) |
+| daily, on the author's PC | after a release: the landing page gets the newest commits and counts, the promo kit points at the new release, and the two workflows above are started at once instead of waiting for their timers; then the live pages are read back | Task Scheduler task "Goalie release follow-ups", `~/.vector/skills/hone/sync/tools/goalie_followups.py` (not in this repository) |
 | Mondays | 20 known attacks against the stand-in agent | `.github/workflows/goalie-probe.yml` |
 | Tuesdays | the newest version on PyPI against the source of its tag, on three systems; the requests to other lists, written into one issue | `.github/workflows/watch.yml`, `tools/listings.py` |
 | Wednesdays | the published site in real Safari on two Macs and in an iPhone simulator | `.github/workflows/real-safari.yml` |
 
 A scheduled run that fails opens an issue named "Scheduled check failed: ..." (or adds a comment to the open one).
 A release that fails stops before the next step: no upload means no tag, and the run can be started again.
+A step of the daily run on the PC that fails opens "Scheduled check failed: follow-ups on the PC" and is tried
+again the next day.
+
+First release made this way: [v0.4.11](https://github.com/juw12/goalie/releases/tag/v0.4.11), 3 Dec 2026
+([the run](https://github.com/juw12/goalie/actions/runs/47115816593): upload, tag, release, then the install from
+PyPI on three systems).
 
 ## What still needs a person
 
