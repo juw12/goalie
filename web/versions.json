@@ -2,6 +2,22 @@
   "note": "One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.",
   "releases": [
     {
+      "version": "0.4.8",
+      "date": "2026-12-03",
+      "title": "Fewer false alarms on harmless lookalikes; large files no longer take minutes; a shorter README",
+      "changes": [
+        "Fewer false alarms. A made-up key (AKIA...EXAMPLE, your-token-here, repeated characters) or a key header with no key after it is now low instead of full level; a key or password in a test file is one level down; a sample password in an instruction file is low; the official one-line installer of Tailscale, rustup or uv (https, exactly that address, known download flags, one address on the line) is at most medium instead of critical. A key file named in a .gitignore or .dockerignore is not reported, unless the line starts with ! or the text is disguised.",
+        "Lowered, not hidden: every lowered finding stays in the report with the reason in its evidence line. Text that was decoded, hidden or disguised is never lowered, and a real match on the same line is reported at full level. Lowering goes by looks only, so a real key that looks like a stand-in is reported as low.",
+        "Large files no longer take minutes: a 200 KB Python file full of a**b took 86 seconds and now takes 0.37 (one machine, under load from other jobs). The step that folds split words was quadratic; it now works in place, in Python and in the browser scanner.",
+        "HB501 (unpinned package in an MCP config) points at the line of the package, not the line of the server. An ignore marker on the server line still works.",
+        "With several paths on the command line a file keeps its path as typed (no more README.md/README.md).",
+        "Found while reviewing this change and fixed before the release: a download written to a file on the line before an official installer (curl http://... -o ~/.profile, then the uv installer) was reported as review instead of fail. A line with a command separator or a download-to-file flag is now always joined to the installer line.",
+        "The README starts with what Goalie is, who it is for and one command; the long result tables and the probe section moved, word for word, to docs/RESULTS.md and docs/PROBE.md.",
+        "Docs: the hosted model check asked again a day later (4 of 112 answers changed), what HTTP 402 from the free service meant, and the pre-commit hook tried on Windows, Linux and macOS.",
+        "The rule list is the same 32 rules. Measured again on the three sets of tests/evaluate.py: the numbers did not change (31 of 31, 15 of 16, 65 of 65)."
+      ]
+    },
+    {
       "version": "0.4.7",
       "date": "2026-12-02",
       "title": "On PyPI as agent-goalie; a pre-commit hook; one run with uvx",
