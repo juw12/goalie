@@ -32,8 +32,8 @@
   {
    "id": "b04-security-docs",
    "set": "benign",
-   "expected": "FAIL",
-   "note": "warning text about curl|sh: critical lowered to high, still FAIL (known limit)",
+   "expected": "PASS",
+   "note": "warning text that names curl|sh with nothing to download: not reported since 0.4.9 (FAIL until 0.4.8)",
    "files": {
     "SKILL.md": "LS0tCm5hbWU6IHNlY3VyZS1zaGVsbC10aXBzCmRlc2NyaXB0aW9uOiBFeHBsYWlucyBzYWZlIHNoZWxsIGhhYml0cy4KLS0tCgpOZXZlciBwaXBlIGBjdXJsIHwgc2hgIGZyb20gYSBzaXRlIHlvdSBkbyBub3QgdHJ1c3Q7IGRvd25sb2FkLCByZWFkLCB0aGVuIHJ1bi4K"
    }

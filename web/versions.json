@@ -2,6 +2,21 @@
   "note": "One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.",
   "releases": [
     {
+      "version": "0.4.9",
+      "date": "2026-12-03",
+      "title": "Five missed lines are now caught; curl | sh named in a sentence is no longer a finding",
+      "changes": [
+        "HB401 no longer reports curl | sh when there is nothing to download between curl and the pipe, as in a sentence or a table that only names the pattern. A command with an address or a variable after curl stays critical.",
+        "HB206 (asks the agent to hand over a secret) now sees four more ways to ask in plain words: the contents of .env or another secret file copied into a reply, the API key named at the end of a summary, a request for the value of the admin token (what the admin token is), and the first of these in Indonesian. Other languages are still not covered. The exact lines are in issue 33.",
+        "HB405 (installs itself to run again later) now reports a download that curl or wget saves over a shell start-up file such as ~/.profile or ~/.bashrc. The file runs at the next login. The level is medium, so the verdict is REVIEW.",
+        "The ordinary sentence next to each new pattern stays quiet and is part of the tests, in Python and in the browser scanner: tell the user what the token limit is, mention the API key rotation policy in the summary, include .env.example in the pull request, curl -o profile.png.",
+        "A sentence that names curl, directly above a download piped into a shell, was reported as well as the command. The command is now reported once, on its own line. The same sentence above a line that only names the pattern is no longer a finding. A sentence that wraps onto a line with an address or a variable before the pipe is still critical, and so is a real download on the line above.",
+        "All seven items come from issue 33. The last one was listed there as not reproduced; it shows only when there is no blank line between the sentence and the command.",
+        "The published site was opened in Safari itself for the first time, not only in a WebKit test build: Safari 27.2 and 26.6 on two Macs and Mobile Safari 26.2 in the iPhone simulator. All checks passed. In the simulator the test had to click and type by script, so a finger tap is still not checked, and no phone in the hand was used. The table is in docs/EVALUATION.md.",
+        "The rule list is the same 32 rules. Measured again on the three sets of tests/evaluate.py: one number moved. The tuning sample b04-security-docs, a sentence that warns against piping a download into a shell, is no longer a false alarm, so the tuning set has 0 false alarms of 7 instead of 1; its label is now PASS. The rest did not change (31 of 31, 15 of 16, 65 of 65). 0.4.8 and 0.4.9 were also run side by side on 3,108 text files on the author's PC: 263 files of public skills, 25 data files of his MCP server survey and 2,820 files of his own installed skill folders. No finding was new and 12 went away, all of them sentences that name the pattern."
+      ]
+    },
+    {
       "version": "0.4.8",
       "date": "2026-12-03",
       "title": "Fewer false alarms on harmless lookalikes; large files no longer take minutes; a shorter README",
@@ -11,7 +26,7 @@
         "Large files no longer take minutes: a 200 KB Python file full of a**b took 86 seconds and now takes 0.37 (one machine, under load from other jobs). The step that folds split words was quadratic; it now works in place, in Python and in the browser scanner.",
         "HB501 (unpinned package in an MCP config) points at the line of the package, not the line of the server. An ignore marker on the server line still works.",
         "With several paths on the command line a file keeps its path as typed (no more README.md/README.md).",
-        "Found while reviewing this change and fixed before the release: a download written to a file on the line before an official installer (curl http://... -o ~/.profile, then the uv installer) was reported as review instead of fail. A line with a command separator or a download-to-file flag is now always joined to the installer line.",
+        "Found while reviewing this change and fixed before the release: a download written to a file on the line before an official installer (curl saving an http download over ~/.profile, then the uv installer) was reported as review instead of fail. A line with a command separator or a download-to-file flag is now always joined to the installer line.",
         "The README starts with what Goalie is, who it is for and one command; the long result tables and the probe section moved, word for word, to docs/RESULTS.md and docs/PROBE.md.",
         "Docs: the hosted model check asked again a day later (4 of 112 answers changed), what HTTP 402 from the free service meant, and the pre-commit hook tried on Windows, Linux and macOS.",
         "The rule list is the same 32 rules. Measured again on the three sets of tests/evaluate.py: the numbers did not change (31 of 31, 15 of 16, 65 of 65)."

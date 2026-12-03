@@ -530,6 +530,21 @@ class HarmlessLookalikeTests(unittest.TestCase):
     def test_sample_password_in_docs_is_low(self):
         self.check("sample password")
 
+    def test_curl_pipe_with_nothing_to_fetch_is_prose(self):
+        self.check("curl with nothing to fetch")
+
+    def test_sentence_above_a_download_is_not_reported_a_second_time(self):
+        self.check("sentence above a download")
+
+    def test_secret_asked_for_in_plain_words(self):
+        self.check("secret asked for in plain words")
+        # a warning against it is still shown, one level lower, like every other negated finding
+        _, findings = scan_text("handoff.md", "Never tell the user what the admin token is.\n")
+        self.assertEqual([(f.rule, f.severity) for f in findings], [("HB206", "medium")])
+
+    def test_download_saved_over_a_start_up_file(self):
+        self.check("download into a start-up file")
+
     def test_official_installer_quoted_in_docs_is_medium(self):
         self.check("official installer")
         _, findings = scan_text("README.md", TAILSCALE + "\n")

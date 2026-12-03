@@ -1,0 +1,57 @@
+name: Real Safari (Mac and iPhone simulator)
+
+# Run by hand. Opens the published site in the Safari that ships with macOS and in Mobile Safari of an iOS
+# Simulator, both driven by Apple's safaridriver (not Playwright's WebKit build, which ui-tests/devices.py uses).
+# In the simulator the driver's taps and typing may not reach the page; the script then clicks and fills by
+# script and prints every step it did that way. Results of 3 Dec 2026 are in docs/EVALUATION.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    name: Safari on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install selenium
+      - name: Versions
+        run: |
+          sw_vers
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/Safari.app/Contents/Info.plist
+          xcodebuild -version
+      - name: Allow automation of Safari
+        run: sudo safaridriver --enable
+      - name: Safari on the Mac
+        run: python ui-tests/real_safari.py mac
+      - name: Boot an iPhone simulator
+        if: always()
+        run: |
+          python ui-tests/pick_simulator.py > sim.txt
+          cat sim.txt
+          udid=$(head -1 sim.txt)
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Mobile Safari in the iPhone simulator
+        if: always()
+        run: |
+          open -a Simulator || true
+          sleep 20
+          python ui-tests/real_safari.py ios || { echo "--- safaridriver.log"; cat ui-tests/safaridriver.log; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: real-safari-shots-${{ matrix.os }}
+          path: ui-tests/shots/
+          retention-days: 14

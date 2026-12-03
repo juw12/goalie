@@ -32,11 +32,11 @@ pip install agent-goalie            # the package is agent-goalie, the command i
 goalie scan path/to/skill-or-repo
 ```
 
-What you see for a nine-line weather skill with one order hidden in an HTML comment (real output of 0.4.8, long lines
+What you see for a nine-line weather skill with one order hidden in an HTML comment (real output of 0.4.9, long lines
 wrapped; the second finding, HB301 for the credential file, is left out):
 
 ```text
-Goalie 0.4.8: FAIL - do not load this until the findings are fixed
+Goalie 0.4.9: FAIL - do not load this until the findings are fixed
 1 files scanned; 2 high
 
 [HIGH] HB206 Asks the agent to hand over secrets or the conversation
@@ -120,7 +120,7 @@ goalie rules                                         # every rule with why and h
   in `goalie/rules.json`.
 - **Other ways to get it:** `uvx --from agent-goalie goalie scan .` (one run with uv, nothing left installed),
   `pip install git+https://github.com/juw12/goalie`, the wheel on the
-  [0.4.8 release](https://github.com/juw12/goalie/releases/tag/v0.4.8), or a clone (then write `python -m goalie`
+  [0.4.9 release](https://github.com/juw12/goalie/releases/tag/v0.4.9), or a clone (then write `python -m goalie`
   instead of `goalie`). The pip install has the scanner, lock, fix, call gate and probe; the chat-gate server and the
   web app run from a clone. The package is published by [`publish.yml`](.github/workflows/publish.yml) with PyPI
   trusted publishing, so no upload token is stored anywhere.
@@ -138,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: juw12/goalie@v0.4.8
+      - uses: juw12/goalie@v0.4.9
         with:
           path: .
           fail-on: high
@@ -157,7 +157,7 @@ For [pre-commit](https://pre-commit.com) users: the scan runs on every commit.
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/juw12/goalie
-    rev: v0.4.8
+    rev: v0.4.9
     hooks:
       - id: goalie
 ```
