@@ -2,6 +2,17 @@
   "note": "One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.",
   "releases": [
     {
+      "version": "0.4.11",
+      "date": "2026-12-03",
+      "title": "goalie --version; a release publishes itself",
+      "changes": [
+        "New: `goalie --version` prints the installed version. Before, it ended in a usage error. `hexbane --version` prints the same line.",
+        "A release is now one merged pull request: the merge uploads to PyPI, sets the tag, writes the GitHub release from this list and then installs the new version from PyPI on Linux, Windows and Mac to compare it with the source. This release is the first one made that way. See docs/RELEASING.md.",
+        "New: `python scripts/bump_version.py` writes the version, this entry and the README examples for a release pull request in one step.",
+        "No rule changed. Findings are the same as in 0.4.10."
+      ]
+    },
+    {
       "version": "0.4.10",
       "date": "2026-12-03",
       "title": "Short encoded text is decoded too",

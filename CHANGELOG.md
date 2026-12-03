@@ -5,6 +5,13 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.11 (2026-12-03): goalie --version; a release publishes itself
+
+- New: `goalie --version` prints the installed version. Before, it ended in a usage error. `hexbane --version` prints the same line.
+- A release is now one merged pull request: the merge uploads to PyPI, sets the tag, writes the GitHub release from this list and then installs the new version from PyPI on Linux, Windows and Mac to compare it with the source. This release is the first one made that way. See docs/RELEASING.md.
+- New: `python scripts/bump_version.py` writes the version, this entry and the README examples for a release pull request in one step.
+- No rule changed. Findings are the same as in 0.4.10.
+
 ## 0.4.10 (2026-12-03): Short encoded text is decoded too
 
 - Base64 text shorter than 200 characters was not decoded at all, so a hidden order of up to 150 characters passed with the PASS verdict. Goalie now decodes base64 from 16 characters up. A short blob is reported only when its decoded text matches a rule: the rule is reported with the decoded text under it, and HB105 (encoded text blob) at high.

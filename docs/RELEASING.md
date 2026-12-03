@@ -4,9 +4,15 @@ A release is one pull request. After it is merged, nothing is done by hand.
 
 ## What the pull request holds
 
+One command writes all of it:
+
+```
+python scripts/bump_version.py 0.4.12 --title "Short headline" --change "First line." --change "Second line."
+```
+
 1. The new version in `goalie/rules.json` and `web/rules.json` (the package version is read from there).
-2. An entry at the top of `web/versions.json`, then `python scripts/make_changelog.py`.
-3. The version in the README examples (`uses: juw12/goalie@vX`, `rev: vX`, the sample output).
+2. An entry at the top of `web/versions.json`, and `CHANGELOG.md` made from it.
+3. The version in the README examples (`uses: juw12/goalie@vX`, `rev: vX`, the sample output) and in `web/app.js`.
 
 `python tests/run_all.py` fails if these are out of step, or if the release notes cannot be read from
 `CHANGELOG.md`.

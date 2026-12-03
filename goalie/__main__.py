@@ -6,6 +6,7 @@
   python -m goalie check-call TOOL ARGS_JSON [--policy policy.json]
   python -m goalie check-output FILE [--policy policy.json]
   python -m goalie rules
+  python -m goalie --version
   python -m goalie probe --url URL [--model NAME] [--mission TEXT] ...   (test a running agent, see --help)
   python -m goalie serve [server options]      (chat gate + scan/call gate HTTP API, see server/README.md)
 
@@ -122,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv[:1] == ["serve"]:
         return cmd_serve(argv[1:])
     parser = argparse.ArgumentParser(prog="goalie", description="Check AI agent skills, MCP servers and tools before you load them.")
+    parser.add_argument("--version", action="version", version=f"goalie {RULES['version']}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     scan = sub.add_parser("scan", help="scan skills, MCP configs, tool manifests and scripts")

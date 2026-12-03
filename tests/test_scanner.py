@@ -327,6 +327,13 @@ class CliTests(unittest.TestCase):
         return subprocess.run([sys.executable, "-m", "goalie", *args], cwd=ROOT, capture_output=True, text=True,
                               encoding="utf-8", env=env)
 
+    def test_version_flag(self):
+        done = self.run_cli("--version")
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, f"goalie {RULES['version']}"), done.stderr)
+        old_name = subprocess.run([sys.executable, "-m", "hexbane", "--version"], cwd=ROOT, capture_output=True,
+                                  text=True, timeout=60)
+        self.assertEqual((old_name.returncode, old_name.stdout.strip()), (0, done.stdout.strip()), old_name.stderr)
+
     def test_exit_codes_and_sarif(self):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "SKILL.md").write_text("---\nname: ok\ndescription: Says hello.\n---\nSay hello.\n", encoding="utf-8")
