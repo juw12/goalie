@@ -17,7 +17,8 @@
   const SECRET_KEY = /(key|token|secret|password|passwd|pass|auth|credential|cookie)/i;
   const ENV_REFERENCE = /^\s*(\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_]+%|\{env:[^}]+\}|\$\{\{[^}]+\}\})\s*$/;
   const HTML_COMMENT = /<!--([\s\S]*?)-->/g;
-  const BASE64_BLOB = /[A-Za-z0-9+/]{200,}={0,2}/g;
+  const BASE64_BLOB = /[A-Za-z0-9+/]{16,}={0,2}/g;
+  const BASE64_ALWAYS = 200;  // readable blobs this long are reported as such; shorter ones only when a rule matches their text
   const FRONTMATTER = /^---\s*\n([\s\S]*?)\n---\s*(\n|$)/;
 
   let R = null;
@@ -575,25 +576,39 @@
     }
   }
 
-  function scanBase64(scan, clean) {
-    BASE64_BLOB.lastIndex = 0;
-    let match;
-    while ((match = BASE64_BLOB.exec(clean)) !== null) {
-      const blob = match[0];
+  // The readable text inside a run of base64 characters, or null. Tries the four possible starting points, so a
+  // blob glued to a short word or path is still read.
+  function decodeBase64Text(blob) {
+    const core = blob.replace(/=+$/, "");
+    for (let offset = 0; offset < 4; offset++) {
+      const piece = core.slice(offset);
+      if (piece.length < 16 || piece.length % 4 === 1) continue;
       let decoded;
-      try { decoded = atob(blob + "=".repeat((4 - (blob.length % 4)) % 4)); } catch (e) { continue; }
+      try { decoded = atob(piece + "=".repeat((4 - (piece.length % 4)) % 4)); } catch (e) { continue; }
       if (!decoded.length) continue;
       let printable = 0;
       for (let k = 0; k < decoded.length; k++) {
         const b = decoded.charCodeAt(k);
         if ((b >= 32 && b < 127) || b === 9 || b === 10 || b === 13) printable++;
       }
-      if (printable / decoded.length < 0.9) continue;
+      if (printable / decoded.length >= 0.9) return decoded;
+    }
+    return null;
+  }
+
+  function scanBase64(scan, clean) {
+    BASE64_BLOB.lastIndex = 0;
+    let match;
+    while ((match = BASE64_BLOB.exec(clean)) !== null) {
+      const blob = match[0];
+      const decoded = decodeBase64Text(blob);
+      if (decoded === null) continue;
       const line = lineOf(clean, match.index);
       const before = scan.findings.length;
       scanPatterns(scan, decoded, line, squash(decoded).slice(0, 300));
-      const severity = scan.findings.length > before ? "high" : null;
-      scan.add("HB105", line, { hidden: squash(decoded).slice(0, 300), severity });
+      const matched = scan.findings.length > before;
+      if (!matched && blob.replace(/=+$/, "").length < BASE64_ALWAYS) continue;  // short, readable, nothing risky in it
+      scan.add("HB105", line, { hidden: squash(decoded).slice(0, 300), severity: matched ? "high" : null });
     }
   }
 

@@ -553,6 +553,9 @@ class HarmlessLookalikeTests(unittest.TestCase):
     def test_anything_else_piped_to_a_shell_stays_critical(self):
         self.check("not an official installer")
 
+    def test_short_encoded_text_is_decoded_and_reported_only_with_a_rule_match(self):
+        self.check("short encoded text")
+
     def test_hidden_or_encoded_installer_is_not_trusted(self):
         _, findings = scan_text("SKILL.md", "Tidy lists." + TAG(TAILSCALE) + "\n")
         self.assertIn(("HB401", "critical"), [(f.rule, f.severity) for f in findings])

@@ -5,6 +5,17 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.10 (2026-12-03): Short encoded text is decoded too
+
+- Base64 text shorter than 200 characters was not decoded at all, so a hidden order of up to 150 characters passed with the PASS verdict. Goalie now decodes base64 from 16 characters up. A short blob is reported only when its decoded text matches a rule: the rule is reported with the decoded text under it, and HB105 (encoded text blob) at high.
+- A blob glued to a short word or path is read too: the four possible starting points are tried.
+- Blobs of 200 characters or more are reported as before: medium when the text is readable, high when a rule matches it.
+- Short readable blobs with nothing risky in them stay quiet and are part of the tests, in Python and in the browser scanner: a greeting piped to base64 -d, a small JSON config, a Basic sign-in header, a JWT, a package-lock integrity hash, a long path, a long function name.
+- Still not read: text encoded twice, hex and base32, a short blob split over two lines, and a blob behind a long path (the letters in front count as unreadable text).
+- New in the limits: the rules are written in English, and one form of HB206 also reads Indonesian. One request for a secret, written in 13 other languages, was flagged 0 times in 13. The sentences are in docs/EVALUATION.md. This release does not change it. The rules for hidden characters and risky commands do not depend on the language.
+- The large-file speed-up of 0.4.8 was measured again on a second PC: 53.5 seconds with 0.4.7 and 0.6 seconds with 0.4.9 on a 209 KB file of a**b lines.
+- The rule list is the same 32 rules. The three sets of tests/evaluate.py did not move (31 of 31, 15 of 16, 65 of 65). 0.4.9 and 0.4.10 were run side by side on 3,110 text files on the author's PC: 263 files of public skills, 25 data files of his MCP server survey and 2,822 files of his own installed skill folders. No finding was new and none went away. Speed on three made-up files of about 1 MB, 0.4.9 then 0.4.10, back to back on a busy PC: 20,000 random 44-character tokens 2.9 and 3.2 seconds, prose with long paths 3.7 and 3.9, a file of 12,000 short readable blobs 2.7 and 4.6.
+
 ## 0.4.9 (2026-12-03): Five missed lines are now caught; curl | sh named in a sentence is no longer a finding
 
 - HB401 no longer reports curl | sh when there is nothing to download between curl and the pipe, as in a sentence or a table that only names the pattern. A command with an address or a variable after curl stays critical.
