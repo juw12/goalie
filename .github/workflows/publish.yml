@@ -1,23 +1,64 @@
 name: Publish to PyPI
 
-# Builds the package agent-goalie, checks it and installs the built wheel on a clean machine. With "upload"
-# ticked it then publishes to PyPI by trusted publishing: no token is stored anywhere. PyPI knows this
-# workflow as the publisher of the project (set up on 2 Dec 2026 under Your projects -> Publishing):
+# Releases by itself. A push to main that changes goalie/rules.json (where the version lives) starts it. If that
+# version has no tag yet, it builds the package, installs the built wheel on a clean machine, uploads to PyPI,
+# makes the tag and the GitHub release (title and notes from CHANGELOG.md, wheel and source archive attached),
+# then installs the new version from PyPI on Linux, Windows and Mac and checks that it finds what this
+# checkout finds. If the version is already tagged, only the build and its checks run.
+# By hand ("Run workflow"): a dry run, or the same release with "upload" ticked.
+#
+# The upload is by trusted publishing: no token is stored anywhere. PyPI knows this workflow as the publisher
+# of the project (set up on 2 Dec 2026 under Your projects -> Publishing):
 #   PyPI project name: agent-goalie    Owner: juw12    Repository: goalie
 #   Workflow name: publish.yml         Environment: pypi
-# Renaming this file or the environment breaks the upload until that form is changed too. Started by hand only.
+# Renaming this file or the environment breaks the upload until that form is changed too.
+# Not done here: the GitHub Marketplace tick on the release page (GitHub offers it in the browser only).
 on:
+  push:
+    branches: [main]
+    paths: [goalie/rules.json]
   workflow_dispatch:
     inputs:
       upload:
-        description: Upload to PyPI after the checks (leave off for a dry run)
+        description: Upload to PyPI after the checks, and release if the version has no tag (leave off for a dry run)
         type: boolean
         default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this version released already?
+        id: plan
+        env:
+          WANTS_UPLOAD: ${{ github.event_name == 'push' || inputs.upload }}
+        run: |
+          version=$(python3 scripts/release_notes.py --version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "v$version is tagged already: build and checks only." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$WANTS_UPLOAD" = "true" ]; then
+            # Stops here, before anything is published, if CHANGELOG.md has no entry for this version.
+            python3 scripts/release_notes.py "$version" --title
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "v$version has no tag: releasing it." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "v$version has no tag. Dry run: nothing is published." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -48,8 +89,8 @@ jobs:
           if-no-files-found: error
 
   upload:
-    needs: build
-    if: inputs.upload
+    needs: [plan, build]
+    if: needs.plan.outputs.release == 'true' || inputs.upload
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -60,3 +101,63 @@ jobs:
           name: agent-goalie-dist
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    name: Tag and GitHub release
+    needs: [plan, upload]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-goalie-dist
+          path: dist
+      - name: Tag, release notes from CHANGELOG.md, the uploaded wheel and source archive attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          ls dist | grep -F "agent_goalie-$VERSION"
+          title=$(python3 scripts/release_notes.py "$VERSION" --title)
+          python3 scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "$title" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" dist/* --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Released: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: From PyPI on ${{ matrix.os }}
+    needs: [plan, upload]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Wait until PyPI serves the new version
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if python -m pip download --quiet --no-cache-dir --no-deps -d "$RUNNER_TEMP/probe" "agent-goalie==$VERSION"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "PyPI did not serve agent-goalie $VERSION within 6 minutes"
+          exit 1
+      - name: Installed from PyPI, it finds exactly what this checkout finds
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: python tools/compare_release.py --install "agent-goalie==$VERSION" --strict

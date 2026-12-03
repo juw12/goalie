@@ -71,6 +71,14 @@ cached = re.findall(r'"([^"]+)"', shell_block.group(1)) if shell_block else []
 for needed in ("versions.js", "versions.json"):
     check(needed in cached, f"sw.js does not cache {needed} (Version history would not open offline)")
 
+sys.path.insert(0, str(ROOT / "scripts"))
+import release_notes  # noqa: E402  (the Publish workflow takes the title and notes of a release from it)
+
+check(release_notes.current_version() == version_ids[0], "release_notes.py reads another version than versions.json")
+for version_id in version_ids:
+    found = release_notes.entry(version_id)
+    check(bool(found and found[0] and found[1]), f"release_notes.py finds no title or notes for {version_id}")
+
 if failures:
     print("\n".join(f"FAIL  {message}" for message in failures))
     sys.exit(1)

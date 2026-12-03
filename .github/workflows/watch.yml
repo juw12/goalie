@@ -1,0 +1,101 @@
+name: Weekly watch
+
+# Every Tuesday, and by hand:
+#   1. The newest agent-goalie on PyPI is installed on Linux, Windows and Mac and must find exactly what the
+#      source of its own tag finds (a broken upload, a platform difference).
+#   2. The requests that ask other lists to add Goalie are read from GitHub and written into one issue here.
+# A failed scheduled run opens an issue (or adds a comment to the open one), so nobody has to look.
+on:
+  schedule:
+    - cron: "41 4 * * 2"   # Tuesdays 04:41 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/watch.yml
+      - tools/compare_release.py
+      - tools/listings.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installed:
+    name: PyPI install equals its tag (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Newest version on PyPI, and the source of its tag
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/released"
+          bin="$RUNNER_TEMP/released/bin"
+          if [ -d "$RUNNER_TEMP/released/Scripts" ]; then bin="$RUNNER_TEMP/released/Scripts"; fi
+          "$bin/python" -m pip install --quiet --disable-pip-version-check --no-cache-dir agent-goalie
+          version=$(cd "$RUNNER_TEMP" && "$bin/python" -c "import goalie; print(goalie.__version__)")
+          echo "agent-goalie $version"
+          git worktree add "$RUNNER_TEMP/tagged" "v$version"
+          echo "GOALIE_BIN=$bin/goalie" >> "$GITHUB_ENV"
+          echo "TAGGED=$RUNNER_TEMP/tagged" >> "$GITHUB_ENV"
+      - name: Both find the same
+        shell: bash
+        run: python tools/compare_release.py --goalie "$GOALIE_BIN" --root "$TAGGED" --strict
+
+  listings:
+    name: Requests to other lists
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read every request from GitHub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/listings.py > "$RUNNER_TEMP/listings.md"
+          cat "$RUNNER_TEMP/listings.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Write the table into one issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Requests to other lists: where each one stands"
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/listings.md"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/listings.md"
+          fi
+
+  report:
+    name: Open an issue when the scheduled run fails
+    needs: [installed, listings]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Scheduled check failed: ${{ github.workflow }}"
+          BODY: "Failed run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+          fi
