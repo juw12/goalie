@@ -63,3 +63,18 @@ jobs:
         with:
           path: .
           fail-on: high
+
+  compare:
+    name: Compare with the last release
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Public skills to scan with both versions
+        run: git clone --quiet --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/skills"
+      # For reading, in the run summary: findings that are new or gone against the newest version on PyPI, and
+      # the time both take on three made-up 1 MB files. Fails only when a scan takes over a minute.
+      - run: python tools/compare_release.py --also "$RUNNER_TEMP/skills"

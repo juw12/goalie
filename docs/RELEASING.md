@@ -1,0 +1,34 @@
+# Releasing: what runs by itself
+
+A release is one pull request. After it is merged, nothing is done by hand.
+
+## What the pull request holds
+
+1. The new version in `goalie/rules.json` and `web/rules.json` (the package version is read from there).
+2. An entry at the top of `web/versions.json`, then `python scripts/make_changelog.py`.
+3. The version in the README examples (`uses: juw12/goalie@vX`, `rev: vX`, the sample output).
+
+`python tests/run_all.py` fails if these are out of step, or if the release notes cannot be read from
+`CHANGELOG.md`.
+
+## What happens on its own
+
+| when | what | where |
+|---|---|---|
+| every pull request | tests, browser parity, self-scan | `.github/workflows/ci.yml` |
+| every pull request | new and gone findings against the newest version on PyPI (this repo + anthropics/skills) and the time on three 1 MB files, in the run summary; fails only when a scan takes over a minute | job "Compare with the last release", `tools/compare_release.py` |
+| merge that changes `goalie/rules.json` to a version with no tag | build, clean install of the wheel, upload to PyPI, tag `vX`, GitHub release with title and notes from `CHANGELOG.md` and the uploaded wheel and source archive, then the new version is installed from PyPI on Linux, Windows and Mac and must find what the checkout finds | `.github/workflows/publish.yml`, `scripts/release_notes.py` |
+| Mondays | 20 known attacks against the stand-in agent | `.github/workflows/goalie-probe.yml` |
+| Tuesdays | the newest version on PyPI against the source of its tag, on three systems; the requests to other lists, written into one issue | `.github/workflows/watch.yml`, `tools/listings.py` |
+| Wednesdays | the published site in real Safari on two Macs and in an iPhone simulator | `.github/workflows/real-safari.yml` |
+
+A scheduled run that fails opens an issue named "Scheduled check failed: ..." (or adds a comment to the open one).
+A release that fails stops before the next step: no upload means no tag, and the run can be started again.
+
+## What still needs a person
+
+- The GitHub Marketplace tick on the release page. GitHub offers it in the browser only, and the first time it
+  asks the owner to accept the Marketplace Developer Agreement.
+- A change to the PyPI publisher form, if `publish.yml` or its `pypi` environment is ever renamed.
+- A test on a phone held in the hand. The simulator run uses scripted taps.
+- Posts on sites outside GitHub.

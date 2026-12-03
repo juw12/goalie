@@ -358,7 +358,8 @@ tests/        run_all.py (hermetic), evaluate.py (numbers), obfuscate.py (builds
               test_probe.py, mock_agent.py (stand-in agents), evaluate_probe.py, evaluate_chat_gate.py
 examples/     weekly-probe.yml (scheduled probe that opens an issue for a new hole)
 ui-tests/     parity.py (browser = Python), shots.py (screenshots + JS error check)
-tools/        make_icons.py
+tools/        make_icons.py, compare_release.py (this checkout against a released version), listings.py
+scripts/      make_changelog.py, release_notes.py (title and notes of a release, from CHANGELOG.md)
 action.yml    GitHub Action
 ```
 
@@ -398,7 +399,8 @@ Thanks to the public work this was tested against: Invariant Labs'
 ## Version history
 
 Every release and what changed is in [CHANGELOG.md](CHANGELOG.md), and inside the web app under "Version history" in the footer.
-Both come from one file, `web/versions.json`.
+Both come from one file, `web/versions.json`. A release publishes itself once its pull request is merged:
+[docs/RELEASING.md](docs/RELEASING.md).
 
 ## Licence
 
