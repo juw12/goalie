@@ -26,7 +26,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SLOW_SECONDS = 60
+INSTALL_TRIES = 6
+INSTALL_WAIT_SECONDS = 20
 ENV = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+
+
+def pip_install(command, spec: str, tries: int = INSTALL_TRIES, wait: float = INSTALL_WAIT_SECONDS,
+                run=subprocess.run, sleep=time.sleep) -> int:
+    """Run the pip command until it works; returns the number of tries it took.
+
+    Right after an upload PyPI can show the new version to one request and not to the next: the release run of
+    0.4.12 downloaded it and, seconds later on the same machine, could not install it.
+    """
+    for attempt in range(1, tries + 1):
+        if run(command).returncode == 0:
+            return attempt
+        if attempt < tries:
+            print(f"pip install {spec} failed (try {attempt} of {tries}); again in {wait:.0f} s", flush=True)
+            sleep(wait)
+    raise SystemExit(f"pip install {spec} failed {tries} times")
 
 
 def install(spec: str, folder: Path) -> Path:
@@ -34,7 +52,8 @@ def install(spec: str, folder: Path) -> Path:
     venv.create(folder, with_pip=True)
     bin_dir = folder / ("Scripts" if os.name == "nt" else "bin")
     python = bin_dir / ("python.exe" if os.name == "nt" else "python")
-    subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", spec], check=True)
+    pip_install([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-cache-dir", spec],
+                spec)
     return bin_dir / ("goalie.exe" if os.name == "nt" else "goalie")
 
 

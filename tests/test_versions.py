@@ -89,6 +89,40 @@ check(latest_label.flag("0.4.11", tag_names) == "--latest", "latest_label.flag: 
 check(latest_label.flag("0.4.9", tag_names) == "--latest=false", "latest_label.flag: an older version takes the label")
 check(latest_label.flag("0.4.1", []) == "--latest", "latest_label.flag: the first release is not --latest")
 
+sys.path.insert(0, str(ROOT / "tools"))
+import compare_release  # noqa: E402  (the Publish workflow installs the new version from PyPI with it)
+
+
+class Answer:
+    def __init__(self, returncode):
+        self.returncode = returncode
+
+
+def pip_that_fails(times):
+    """A stand-in for pip: fails that many times, then works. Counts calls and waits."""
+    seen = {"calls": 0, "waits": []}
+
+    def run(command):
+        seen["calls"] += 1
+        return Answer(1 if seen["calls"] <= times else 0)
+
+    return seen, run, seen["waits"].append
+
+
+seen, fake_run, fake_sleep = pip_that_fails(2)
+took = compare_release.pip_install(["pip"], "agent-goalie==9.9.9", tries=6, wait=20, run=fake_run, sleep=fake_sleep)
+check(took == 3 and seen["waits"] == [20, 20], "compare_release.pip_install: an index that lags twice is not tried a third time")
+seen, fake_run, fake_sleep = pip_that_fails(0)
+took = compare_release.pip_install(["pip"], "agent-goalie==9.9.9", run=fake_run, sleep=fake_sleep)
+check(took == 1 and seen["waits"] == [], "compare_release.pip_install: an install that works at once waits anyway")
+seen, fake_run, fake_sleep = pip_that_fails(99)
+try:
+    compare_release.pip_install(["pip"], "agent-goalie==9.9.9", tries=3, wait=1, run=fake_run, sleep=fake_sleep)
+    check(False, "compare_release.pip_install: a version that never appears does not stop the run")
+except SystemExit as stopped:
+    check(seen["calls"] == 3 and seen["waits"] == [1, 1] and "failed 3 times" in str(stopped),
+          "compare_release.pip_install: gives up after another number of tries than asked")
+
 if failures:
     print("\n".join(f"FAIL  {message}" for message in failures))
     sys.exit(1)
