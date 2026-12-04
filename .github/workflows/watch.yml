@@ -4,6 +4,7 @@ name: Weekly watch
 #   1. The newest agent-goalie on PyPI is installed on Linux, Windows and Mac and must find exactly what the
 #      source of its own tag finds (a broken upload, a platform difference).
 #   2. The requests that ask other lists to add Goalie are read from GitHub and written into one issue here.
+#   3. The newest version tag, the release GitHub calls "Latest" and the newest version on PyPI must be the same.
 # A failed scheduled run opens an issue (or adds a comment to the open one), so nobody has to look.
 on:
   schedule:
@@ -14,6 +15,7 @@ on:
       - .github/workflows/watch.yml
       - tools/compare_release.py
       - tools/listings.py
+      - scripts/latest_label.py
 
 permissions:
   contents: read
@@ -80,9 +82,20 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/listings.md"
           fi
 
+  latest:
+    name: GitHub's Latest label names the newest version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest tag = latest release = newest on PyPI
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash   # named, so a failed check is not hidden behind tee (pipefail)
+        run: python3 scripts/latest_label.py --check | tee -a "$GITHUB_STEP_SUMMARY"
+
   report:
     name: Open an issue when the scheduled run fails
-    needs: [installed, listings]
+    needs: [installed, listings, latest]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

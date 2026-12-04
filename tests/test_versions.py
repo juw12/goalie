@@ -79,6 +79,16 @@ for version_id in version_ids:
     found = release_notes.entry(version_id)
     check(bool(found and found[0] and found[1]), f"release_notes.py finds no title or notes for {version_id}")
 
+import latest_label  # noqa: E402  (the Publish workflow asks it whether a release gets GitHub's "Latest" label)
+
+tag_names = ["v0.4.8", "v0.4.11", "v0.4.10", "v0.4.9", "desktop-v0.5.0", "android-v0.4.9", "v1.0", "nightly"]
+check(latest_label.newest(tag_names) == "0.4.11", "latest_label.newest: 0.4.11 is not the newest of the sample tags")
+check(latest_label.newest(["desktop-v0.5.0", "nightly"]) is None, "latest_label.newest counts a tag that is not vX.Y.Z")
+check(latest_label.flag("0.4.12", tag_names) == "--latest", "latest_label.flag: a new highest version is not --latest")
+check(latest_label.flag("0.4.11", tag_names) == "--latest", "latest_label.flag: the highest tag itself is not --latest")
+check(latest_label.flag("0.4.9", tag_names) == "--latest=false", "latest_label.flag: an older version takes the label")
+check(latest_label.flag("0.4.1", []) == "--latest", "latest_label.flag: the first release is not --latest")
+
 if failures:
     print("\n".join(f"FAIL  {message}" for message in failures))
     sys.exit(1)

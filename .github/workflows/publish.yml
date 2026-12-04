@@ -2,7 +2,8 @@ name: Publish to PyPI
 
 # Releases by itself. A push to main that changes goalie/rules.json (where the version lives) starts it. If that
 # version has no tag yet, it builds the package, installs the built wheel on a clean machine, uploads to PyPI,
-# makes the tag and the GitHub release (title and notes from CHANGELOG.md, wheel and source archive attached),
+# makes the tag and the GitHub release (title and notes from CHANGELOG.md, wheel and source archive attached,
+# marked "Latest" when it is the highest version),
 # then installs the new version from PyPI on Linux, Windows and Mac and checks that it finds what this
 # checkout finds. If the version is already tagged, only the build and its checks run.
 # By hand ("Run workflow"): a dry run, or the same release with "upload" ticked.
@@ -123,12 +124,27 @@ jobs:
           ls dist | grep -F "agent_goalie-$VERSION"
           title=$(python3 scripts/release_notes.py "$VERSION" --title)
           python3 scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+          # Said outright: left to GitHub, the "Latest" label once stayed on v0.4.8 through three releases.
+          # Worked out before the tag is pushed, so a failure here leaves nothing half-made.
+          latest=$(python3 scripts/latest_label.py --flag "$VERSION")
+          echo "gh release create gets $latest"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v$VERSION" -m "$title" "$GITHUB_SHA"
           git push origin "v$VERSION"
-          gh release create "v$VERSION" dist/* --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" dist/* --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "$latest"
           echo "Released: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+      - name: GitHub's "Latest" label names the newest version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if python3 scripts/latest_label.py --check --skip-pypi; then
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
 
   verify:
     name: From PyPI on ${{ matrix.os }}

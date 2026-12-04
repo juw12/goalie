@@ -23,11 +23,11 @@ python scripts/bump_version.py 0.4.12 --title "Short headline" --change "First l
 |---|---|---|
 | every pull request | tests, browser parity, self-scan | `.github/workflows/ci.yml` |
 | every pull request | new and gone findings against the newest version on PyPI (this repo + anthropics/skills) and the time on three 1 MB files, in the run summary; fails only when a scan takes over a minute | job "Compare with the last release", `tools/compare_release.py` |
-| merge that changes `goalie/rules.json` to a version with no tag | build, clean install of the wheel, upload to PyPI, tag `vX`, GitHub release with title and notes from `CHANGELOG.md` and the uploaded wheel and source archive, then the new version is installed from PyPI on Linux, Windows and Mac and must find what the checkout finds | `.github/workflows/publish.yml`, `scripts/release_notes.py` |
+| merge that changes `goalie/rules.json` to a version with no tag | build, clean install of the wheel, upload to PyPI, tag `vX`, GitHub release with title and notes from `CHANGELOG.md` and the uploaded wheel and source archive, then the new version is installed from PyPI on Linux, Windows and Mac and must find what the checkout finds; the release is marked "Latest" when it is the highest version, and that is read back | `.github/workflows/publish.yml`, `scripts/release_notes.py`, `scripts/latest_label.py` |
 | within two hours of a release | the author's GitHub profile and the portfolio card name the newest release | `building.yml` in juw12/juw12, `release-lines.yml` in juw12/projects (the card shows it at the next card sync in juw12/portfolio) |
 | daily, on the author's PC | after a release: the landing page gets the newest commits and counts, the promo kit points at the new release, and the two workflows above are started at once instead of waiting for their timers; then the live pages are read back | Task Scheduler task "Goalie release follow-ups", `~/.vector/skills/hone/sync/tools/goalie_followups.py` (not in this repository) |
 | Mondays | 20 known attacks against the stand-in agent | `.github/workflows/goalie-probe.yml` |
-| Tuesdays | the newest version on PyPI against the source of its tag, on three systems; the requests to other lists, written into one issue | `.github/workflows/watch.yml`, `tools/listings.py` |
+| Tuesdays | the newest version on PyPI against the source of its tag, on three systems; the requests to other lists, written into one issue; the newest tag, the release GitHub calls "Latest" and the newest version on PyPI are the same | `.github/workflows/watch.yml`, `tools/listings.py`, `scripts/latest_label.py` |
 | Wednesdays | the published site in real Safari on two Macs and in an iPhone simulator | `.github/workflows/real-safari.yml` |
 
 A scheduled run that fails opens an issue named "Scheduled check failed: ..." (or adds a comment to the open one).
@@ -39,10 +39,16 @@ First release made this way: [v0.4.11](https://github.com/juw12/goalie/releases/
 ([the run](https://github.com/juw12/goalie/actions/runs/47115816593): upload, tag, release, then the install from
 PyPI on three systems).
 
+The "Latest" label on GitHub sat on v0.4.8 until 4 Dec 2026, through three newer releases, and nothing reported
+it. It was moved by hand (`gh release edit v0.4.11 --latest`); since then the release sets it and reads it back,
+and the Tuesday run checks it again.
+
 ## What still needs a person
 
-- The GitHub Marketplace tick on the release page. GitHub offers it in the browser only, and the first time it
-  asks the owner to accept the Marketplace Developer Agreement.
+- The GitHub Marketplace tick on each release page: "Publish this Action to the GitHub Marketplace", then
+  "Update release". GitHub offers it in the browser only and asks the owner to confirm who he is (passkey, phone
+  or a mailed code) before it saves, so it cannot follow a release by itself. The Marketplace Developer Agreement
+  was accepted for juw12 on 4 Dec 2026 and is not asked again.
 - A change to the PyPI publisher form, if `publish.yml` or its `pypi` environment is ever renamed.
 - A test on a phone held in the hand. The simulator run uses scripted taps.
 - Posts on sites outside GitHub.
