@@ -48,7 +48,8 @@ and the Tuesday run checks it again.
 - The GitHub Marketplace tick on each release page: "Publish this Action to the GitHub Marketplace", then
   "Update release". GitHub offers it in the browser only and asks the owner to confirm who he is (passkey, phone
   or a mailed code) before it saves, so it cannot follow a release by itself. The Marketplace Developer Agreement
-  was accepted for juw12 on 4 Dec 2026 and is not asked again.
+  was accepted for juw12 on 4 Dec 2026 and is not asked again. First listed: v0.4.11 on 4 Dec 2026,
+  https://github.com/marketplace/actions/goalie-scan (categories Security and Code Scanning Ready).
 - A change to the PyPI publisher form, if `publish.yml` or its `pypi` environment is ever renamed.
 - A test on a phone held in the hand. The simulator run uses scripted taps.
 - Posts on sites outside GitHub.

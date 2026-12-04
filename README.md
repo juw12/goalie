@@ -129,6 +129,8 @@ goalie --version                                     # which version is installe
 
 ### GitHub Action
 
+On the GitHub Marketplace as [Goalie scan](https://github.com/marketplace/actions/goalie-scan).
+
 ```yaml
 # .github/workflows/goalie.yml
 on: [push, pull_request]

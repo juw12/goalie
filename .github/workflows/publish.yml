@@ -13,7 +13,8 @@ name: Publish to PyPI
 #   PyPI project name: agent-goalie    Owner: juw12    Repository: goalie
 #   Workflow name: publish.yml         Environment: pypi
 # Renaming this file or the environment breaks the upload until that form is changed too.
-# Not done here: the GitHub Marketplace tick on the release page (GitHub offers it in the browser only).
+# Not done here: the GitHub Marketplace tick on the release page (GitHub offers it in the browser only and asks
+# the owner to confirm who he is). Listing: https://github.com/marketplace/actions/goalie-scan
 on:
   push:
     branches: [main]
