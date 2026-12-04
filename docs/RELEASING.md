@@ -39,9 +39,14 @@ First release made this way: [v0.4.11](https://github.com/juw12/goalie/releases/
 ([the run](https://github.com/juw12/goalie/actions/runs/47115816593): upload, tag, release, then the install from
 PyPI on three systems).
 
-The "Latest" label on GitHub sat on v0.4.8 until 4 Dec 2026, through three newer releases, and nothing reported
-it. It was moved by hand (`gh release edit v0.4.11 --latest`); since then the release sets it and reads it back,
-and the Tuesday run checks it again.
+On 4 Dec 2026 the "Latest" label on GitHub was found on v0.4.8, three versions back, and nothing had reported
+it. It had been right until then: two jobs that read it got v0.4.11 on 3 Dec and again early on 4 Dec. It moved
+between 04:36 and 04:50 UTC that day, in the minutes when the Marketplace tick was first tried in the browser (the
+save ended on GitHub's "Confirm access" page). What inside GitHub moved it was not found: 28 steps on a test
+repository (new releases through `gh` and through a workflow, marking by hand, draft and pre-release switches
+through the API) did not repeat it, and the browser form could not be tested. The label was put back by hand
+(`gh release edit v0.4.11 --latest`). Since then the release sets it and reads it back, the Tuesday run checks it
+again, and after a release page is saved in the browser `python scripts/latest_label.py --check` is run.
 
 ## What still needs a person
 
@@ -49,7 +54,8 @@ and the Tuesday run checks it again.
   "Update release". GitHub offers it in the browser only and asks the owner to confirm who he is (passkey, phone
   or a mailed code) before it saves, so it cannot follow a release by itself. The Marketplace Developer Agreement
   was accepted for juw12 on 4 Dec 2026 and is not asked again. First listed: v0.4.11 on 4 Dec 2026,
-  https://github.com/marketplace/actions/goalie-scan (categories Security and Code Scanning Ready).
+  https://github.com/marketplace/actions/goalie-scan (categories Security and Code Scanning Ready). After the
+  save, `python scripts/latest_label.py --check` must say the label is still on the newest version.
 - A change to the PyPI publisher form, if `publish.yml` or its `pypi` environment is ever renamed.
 - A test on a phone held in the hand. The simulator run uses scripted taps.
 - Posts on sites outside GitHub.

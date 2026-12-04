@@ -125,7 +125,7 @@ jobs:
           ls dist | grep -F "agent_goalie-$VERSION"
           title=$(python3 scripts/release_notes.py "$VERSION" --title)
           python3 scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
-          # Said outright: left to GitHub, the "Latest" label once stayed on v0.4.8 through three releases.
+          # Said outright: on 4 Dec 2026 the "Latest" label was found three versions back (docs/RELEASING.md).
           # Worked out before the tag is pushed, so a failure here leaves nothing half-made.
           latest=$(python3 scripts/latest_label.py --flag "$VERSION")
           echo "gh release create gets $latest"

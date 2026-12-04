@@ -6,8 +6,9 @@
                                                        agent-goalie on PyPI; exit 1 when they are out of step
     python scripts/latest_label.py --check --skip-pypi the same without PyPI (right after a release it can lag)
 
-Why: on 3 Dec 2026 the label stayed on v0.4.8 while v0.4.9, v0.4.10 and v0.4.11 were released. Nothing failed,
-so nothing reported it. The desktop-* and android-* tags are other downloads and never count here.
+Why: on 4 Dec 2026 the label was found on v0.4.8 while v0.4.11 was the newest release. It had moved there while
+the release page was being saved in the browser. Nothing failed, so nothing reported it (docs/RELEASING.md).
+The desktop-* and android-* tags are other downloads and never count here.
 """
 
 import json
