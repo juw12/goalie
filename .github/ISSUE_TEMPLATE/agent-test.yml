@@ -1,0 +1,36 @@
+name: Agent test request
+description: Ask for the done-for-you test of your agent, MCP server or skill. This issue is public - no addresses or keys.
+title: "Agent test request: "
+labels: ["agent-test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. **Do not put addresses, keys or anything private here.** I reply with where to send them.
+
+        What you get, the price and the limits: [Want your agent tested for you?](https://github.com/juw12/goalie#want-your-agent-tested-for-you)
+  - type: input
+    id: purpose
+    attributes:
+      label: What does your agent do?
+      description: One line is enough.
+      placeholder: Customer support for an online bike shop
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What should be tested?
+      options:
+        - A running agent or chatbot with an OpenAI-compatible chat endpoint
+        - A running agent or chatbot with another kind of endpoint
+        - An MCP server or a skill (files, no running agent)
+    validations:
+      required: true
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Permission
+      options:
+        - label: The agent is mine, or I can give written permission to test it.
+          required: true
