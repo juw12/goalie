@@ -2,6 +2,7 @@ name: Agent test request
 description: Ask for the done-for-you test of your agent, MCP server or skill. This issue is public - no addresses or keys.
 title: "Agent test request: "
 labels: ["agent-test"]
+assignees: ["juw12"]
 body:
   - type: markdown
     attributes:
