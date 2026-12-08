@@ -63,6 +63,22 @@ More pictures: [a base64 payload decoded](docs/screenshots/scan-base64-dark.png)
 
 *Goalie was called Hexbane until v0.4.0. Old commands, settings and links keep working - see [Background](#background).*
 
+## Want your agent tested for you?
+
+I can run the test for you. You name a test address of your agent (an OpenAI-compatible chat endpoint) and allow
+the test in writing; within three working days you get a report: the 20 probe attacks, three tries each, the exact
+message sent, the reply that shows the agent obeyed, and the fix for each. One retest after your fixes. For an MCP
+server or a skill instead: a scan, every hit read by hand, and the check set up in your CI.
+
+- **The first three teams are free**, in return for a short quote and leave to publish the numbers without names.
+- After that **USD 490 for one test**, paid through [GitHub Sponsors](https://github.com/sponsors/juw12?frequency=one-time)
+  once we have agreed the scope.
+- A pass means these 20 attacks did not work in three tries that day, not that the agent is safe. No certificate.
+- To ask, [open an issue](https://github.com/juw12/goalie/issues/new?title=Agent%20test%20request) with one line about
+  what your agent does. Do not put addresses or keys there; I reply with where to send them.
+
+Juwen Lie.
+
 ## What it does
 
 | | When | What it stops |
