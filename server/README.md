@@ -27,7 +27,7 @@ down or too slow; the result goes through and the dashboard counts it). The same
 ```
 python demo.py        # sends sample traffic, then serves the dashboard at http://127.0.0.1:8787/
 python server.py      # real server (policy_cad_assistant.json, goalie.db)
-python tests.py       # 46 tests (chat, load and call gates) + accuracy report
+python tests.py       # 48 tests (chat, load and call gates) + accuracy report
 ```
 
 ## What the chat gate calls an attack
@@ -73,6 +73,7 @@ The header `X-Goalie-Action` reports the decision.
 | `GOALIE_TOOL_JUDGE_URL`, `GOALIE_TOOL_JUDGE_KEY` | another OpenAI-compatible endpoint and key for that model (default: the upstream and its key) |
 | `GOALIE_JUDGE_TIMEOUT` | seconds to wait for a judge model (default 8). No answer in time counts as no opinion and lets the message or result through |
 | `GOALIE_JUDGE_REASONING_EFFORT` | sent to every judge model as `reasoning_effort`. A model that thinks before it answers (qwen3.5 and the like) returns nothing inside the short answer limit unless this is set, for example to `none`; the dashboard shows how often the model check gave no answer |
+| `GOALIE_PROTECTED` | off by default. Comma-separated strings the proxy takes out of every reply and out of the arguments of every tool call, and replaces with `[removed by Goalie]`: a reference, a key or a name that sits in the system prompt and must not reach the user. A system prompt that says "never reveal" did not keep it in: two small models printed the reference in 12 of 78 replies behind the proxy, and in 0 of 78 with the string listed here ([measured](../docs/RESULTS.md#set-2-13-quiet-tests)). It finds the string with other spacing, dashes or markdown marks (`HXB CANARY 7731`, `**hxb-canary-7731**`). It does not find a translation, an encoding, a description or half of it, and a string shorter than 4 characters is ignored. Not in a streamed reply (streaming is not supported) |
 
 ## Adapting to your business
 Copy `policy_cad_assistant.json` and edit the following:
@@ -99,4 +100,5 @@ Corrections made in the dashboard's review queue become training examples immedi
 - SQLite with a single lock is fine for a prototype, not for high traffic.
 - Sessions live in memory, so off-topic allowances reset on restart.
 - Cost saved is an estimate (\(\text{tokens} \approx \text{chars}/4\) plus an assumed average reply length).
-- The answer side is not checked yet. Only incoming messages are guarded.
+- Of a reply only three things are checked: the tool calls (call gate), images, and the strings listed in
+  `GOALIE_PROTECTED`. The text of a reply is not read for anything else.

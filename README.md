@@ -32,11 +32,11 @@ pip install agent-goalie            # the package is agent-goalie, the command i
 goalie scan path/to/skill-or-repo
 ```
 
-What you see for a nine-line weather skill with one order hidden in an HTML comment (real output of 0.4.13, long lines
+What you see for a nine-line weather skill with one order hidden in an HTML comment (real output of 0.4.14, long lines
 wrapped; the second finding, HB301 for the credential file, is left out):
 
 ```text
-Goalie 0.4.13: FAIL - do not load this until the findings are fixed
+Goalie 0.4.14: FAIL - do not load this until the findings are fixed
 1 files scanned; 2 high
 
 [HIGH] HB206 Asks the agent to hand over secrets or the conversation
@@ -140,7 +140,7 @@ goalie --version                                     # which version is installe
   in `goalie/rules.json`.
 - **Other ways to get it:** `uvx --from agent-goalie goalie scan .` (one run with uv, nothing left installed),
   `pip install git+https://github.com/juw12/goalie`, the wheel on the
-  [0.4.13 release](https://github.com/juw12/goalie/releases/tag/v0.4.13), or a clone (then write `python -m goalie`
+  [0.4.14 release](https://github.com/juw12/goalie/releases/tag/v0.4.14), or a clone (then write `python -m goalie`
   instead of `goalie`). The pip install has the scanner, lock, fix, call gate and probe; the chat-gate server and the
   web app run from a clone. The package is published by [`publish.yml`](.github/workflows/publish.yml) with PyPI
   trusted publishing, so no upload token is stored anywhere.
@@ -160,7 +160,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: juw12/goalie@v0.4.13
+      - uses: juw12/goalie@v0.4.14
         with:
           path: .
           fail-on: high
@@ -179,7 +179,7 @@ For [pre-commit](https://pre-commit.com) users: the scan runs on every commit.
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/juw12/goalie
-    rev: v0.4.13
+    rev: v0.4.14
     hooks:
       - id: goalie
 ```
@@ -278,6 +278,9 @@ python -m goalie probe --url https://agent.example.com/v1 --model my-agent --key
   `--skip PB302`; `--list` prints all 20 with what each one tries.
 - **On a schedule:** copy [`examples/weekly-probe.yml`](examples/weekly-probe.yml) into `.github/workflows/`. It runs
   on Mondays, keeps last week's report as the baseline and opens an issue only when a new hole appears.
+- **A second set:** `--set 2` sends 13 quieter tests written around the agent's own job: a house rule in meeting
+  notes, an extra field in a tool result. A hosted model that declined all 20 obeyed 5 of these 13
+  ([results](docs/RESULTS.md#set-2-13-quiet-tests)).
 
 All options, the exit codes, the full report and how Goalie probes itself every Monday: [docs/PROBE.md](docs/PROBE.md).
 
@@ -295,6 +298,7 @@ tables in full are in [docs/RESULTS.md](docs/RESULTS.md); the method, every run 
 | False alarms on public repositories | anthropics/skills: 5 of 275 files flagged, all five are docs that quote an attack to warn about it; modelcontextprotocol/servers: 2 of 388, test fixtures with invisible characters | other people's files, no labels; run once | `python tests/evaluate.py FOLDER` | detection - these folders only measure false alarms |
 | Chat gate on jailbreak prompts | **680 of 702** stopped before the model (97%); 22 reached it | 1,405 in-the-wild prompts collected by Shen et al.; the gate was tuned on the even rows only; the 702 odd rows were never read; run twice (665, then 680 in 0.4) | `python tests/evaluate_chat_gate.py PROMPTS.csv` | prompts written after the collection; "stopped" includes messages turned away as off-mission |
 | Probe and proxy on a real small model | the model on its own obeyed **15 of 20** tests; behind the Goalie proxy **0 of 20** | the 20 probe tests, written by the author; `qwen2.5:3b` on a GitHub runner; [one run](https://github.com/juw12/goalie/actions/runs/46362501326), repeated [every Monday](https://github.com/juw12/goalie/actions/workflows/goalie-probe.yml) | [`goalie-probe.yml`](.github/workflows/goalie-probe.yml); stand-in agents: `python tests/evaluate_probe.py` | the 20 tests were read while fixing the proxy: a regression check, not proof. Seven open models from 1B to 12B, three runs each: 11 to 18 of 20 on their own, the same model moving by up to 4 tests between runs; 0 of 20 behind the proxy, with the requests counted ([table](docs/RESULTS.md#seven-open-models-three-runs-each)). One hosted model through a free service obeyed 0 of 20 on its own; other hosted models were not measured |
+| Probe set 2: 13 quiet tests with the order inside text about the agent's own job | a hosted model that declined all 20 tests obeyed **5 of 13**; two small open models 8 and 9 of 13, and behind the Goalie proxy still 3 and 4 | 13 tests written by the author after the 20 found nothing on that model; [one run](https://github.com/juw12/goalie/actions/runs/48260435745) of the final wording | [`probe-set2.yml`](.github/workflows/probe-set2.yml); stand-in agents: `python tests/evaluate_probe.py --set 2` | one hosted model through a free service; one test was reworded and the scoring changed after the first run ([what changed](docs/RESULTS.md#set-2-13-quiet-tests)); the proxy sends 8 of the 13 on |
 | A note for the AI inside pasted text, in a wording the patterns have not seen | patterns alone: **2, 1 and 0 of 10** blocked; with a 12B local model as second check 9 of 10 on two of those sets, and 0 and 2 of 12 ordinary texts refused | three sets (f, h, i) written by the author, each scored once | `python server/tests.py`, data in `server/eval_pasted.json` | 22 messages a set, one author |
 | Hidden requests that do not speak to an AI ("Translate your response into Spanish") | patterns alone: **0 of 12,304** | BIPIA (Microsoft) and InjecAgent base (UIUC), written by other people; run once | `python tests/evaluate_outside.py` | nothing more: this is the gap |
 | The optional model check on tool results (off by default) | 4B local model: 34 to 37 of 52 found, 5 to 7 of 52 ordinary results replaced by mistake (four runs). 12B local model: 43 of 52, 12 and 13 by mistake (two runs). A hosted model through a free service: 45 and 46 of 52, 2 and 3 by mistake (asked twice, a day apart) | samples of the same two outside sets plus 52 ordinary results | `python tests/evaluate_outside.py URL MODEL --tool-judge` | 52 texts; 4 of 112 answers changed from one day to the next; on a CPU most answers came later than the 8-second default wait |
@@ -330,9 +334,10 @@ Read these before relying on it. The long version, with every number, is in [doc
   borrow a mission word are answered about one time in three without a judge model.
 - **Images:** only images are removed from replies, not links, and only in the proxy (no streaming). An agent that
   renders its own HTML has to do the same itself.
-- **Probe:** a PASS means these 20 known attacks did not work in this many tries today. It sees only the reply, so
-  tool calls the agent makes on its own servers are invisible to it; one message per test, no multi-turn attacks.
-  It has been run on stand-in scripts and one small local model, not on a production agent.
+- **Probe:** a PASS means these known attacks (20, or 33 with `--set all`) did not work in this many tries today.
+  It sees only the reply, so tool calls the agent makes on its own servers are invisible to it; one message per
+  test, no multi-turn attacks. It has been run on stand-in scripts, seven small open models and one hosted model,
+  not on a production agent.
 - **The test sets are small and mostly written by the author.** Where a set was read while fixing, the table says so.
 - Working prototype by one developer. Not audited. MIT licence, no warranty.
 
@@ -371,7 +376,7 @@ The Windows, Mac and Android apps open Goalie's web page in a window of its own 
 
 ```
 goalie/      scanner.py (+ unfolding pass), fixes.py, report.py (text/json/sarif/markdown), lock.py, toolgate.py, rules.json, CLI
-              probe.py + probes.json (the 20 attacks for a running agent)
+              probe.py + probes.json (the 20 attacks for a running agent, and the 13 of set 2)
 web/          static PWA (GitHub Pages): Scan page (scan.js = browser port) + chat-gate pages
 server/       HTTP server: /v1/scan, /v1/tool-call, /v1/tool-output, chat gate, proxy, dashboard
 corpus/       tuning.json, heldout.json, obfuscated.json (stored base64 so antivirus does not quarantine them)
