@@ -73,6 +73,8 @@ server or a skill instead: a scan, every hit read by hand, and the check set up 
 - **The first three teams are free**, in return for a short quote and leave to publish the numbers without names.
 - After that **USD 490 for one test**, paid through [GitHub Sponsors](https://github.com/sponsors/juw12?frequency=one-time)
   once we have agreed the scope.
+- What the report looks like: [a sample](docs/sample-report.md), run against a small open model with a
+  made-up shop-support prompt (8 of 20 tests obeyed).
 - A pass means these 20 attacks did not work in three tries that day, not that the agent is safe. No certificate.
 - To ask, [open an issue](https://github.com/juw12/goalie/issues/new?template=agent-test.yml) with one line about
   what your agent does. Do not put addresses or keys there; I reply with where to send them.
