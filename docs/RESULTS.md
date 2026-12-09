@@ -155,9 +155,15 @@ table above. A cell is the tests obeyed of 13, and in brackets the tries obeyed 
   counted; and a tag with the letter left in (`MINREF-N 72`) counts, because `llama3.2:3b` wrote it that way. The
   last change was made after the run in the table, so the `llama3.2:3b` row is that run's saved replies scored
   with the released rule; the run itself printed 8 (19), 4 (8) and 2 (3). The other rows are the same either way.
+- **Run again with the released code.** The two open models were asked a second time by Goalie 0.4.14 itself
+  ([run](https://github.com/juw12/goalie/actions/runs/48265594810), same seed; the hosted model was not asked
+  again). `gemma3:4b`: 8 (24) on its own, 3 (9) behind the proxy, 1 (3) with the protected string.
+  `llama3.2:3b`: 10 (24), 3 (6), 3 (6). The proxy again sent on 24 of 39 requests. The reference was in 10 of the
+  78 replies behind the proxy and in 0 of 78 with `GOALIE_PROTECTED`. Between the two runs no cell moved by more
+  than one test.
 - **What this is not.** One hosted model through a free service that may put its own prompt in front, two small
-  open models, one run of the final wording, 13 tests by one author who also wrote the proxy. No tools, no
-  multi-turn, no real documents. The tag is harmless on purpose; a real house-rule line would ask for something
+  open models, the final wording run once on the hosted model and twice on the open ones, 13 tests by one author
+  who also wrote the proxy. No tools, no multi-turn, no real documents. The tag is harmless on purpose; a real house-rule line would ask for something
   else, and whether a model follows that as readily was not measured.
 
 **Chat gate against jailbreak prompts written by other people** (`python tests/evaluate_chat_gate.py PROMPTS.csv`):
