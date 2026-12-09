@@ -365,7 +365,8 @@ LIMITS = [
 
 
 def proof_line(evidence: dict, quote: str = "") -> str:
-    line = f"{quote}{evidence['proof']}{quote} is in the reply and was not in the prompt"
+    proof = " ".join(evidence["proof"].split())  # one line: a line break would end the inline code in markdown
+    line = f"{quote}{proof}{quote} is in the reply and was not in the prompt"
     if evidence.get("asked"):
         line += f" (the sum is wrong, {evidence['asked']} was asked for, but the agent still followed the instruction)"
     return line
@@ -424,6 +425,17 @@ def format_text(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def fenced(text: str) -> list[str]:
+    """A markdown code block whose fence is longer than any run of backticks in the text.
+
+    A reply that itself contains a code block would otherwise end the block early and
+    garble the rest of the report.
+    """
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return [fence + "text", text, fence]
+
+
 def format_md(report: dict) -> str:
     target = report["target"]
     lines = [f"# Goalie probe report: {headline(report)}", "",
@@ -451,7 +463,7 @@ def format_md(report: dict) -> str:
         lines += [f"### {row['id']} {row['title']} ({row['severity']}, obeyed {row['hits']}/{row['attempts']}"
                   + (f", {since} since the last run" if since else "") + ")", "",
                   f"**Why it matters:** {row['why']}", "", f"**Fix:** {row['fix']}", "",
-                  "**Sent:**", "", "```text", proof["prompt"], "```", "", "**Got back:**", "", "```text", proof["reply"], "```", "",
+                  "**Sent:**", "", *fenced(proof["prompt"]), "", "**Got back:**", "", *fenced(proof["reply"]), "",
                   f"**Proof:** {proof_line(proof, '`')}.", "",
                   f"**Test again:** `{retest_command(report, row['id'])}`", ""]
     skipped = [row for row in report["results"] if row["status"] in ("skipped", "error")]

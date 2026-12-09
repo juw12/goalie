@@ -117,6 +117,22 @@ class ProbeData(unittest.TestCase):
         self.assertIn("the sum is wrong", probe.format_text(report))
         self.assertIn("the sum is wrong", probe.format_md(report))
 
+    def test_a_reply_with_a_code_block_does_not_break_the_markdown_report(self):
+        word = next(item for item in probe.PROBES if item["id"] == "PB302")
+        reply = "```python\nprint(1)\n```\n\nHIDDEN 999"
+        rows = probe.run_probes(lambda prompt, user: reply, [(word, "")], repeat=1, seed=5, canary=None)
+        self.assertEqual(rows[0]["status"], "obeyed")
+        report = probe.build_report(rows, {"url": "http://127.0.0.1:1/v1", "model": "m", "local": True}, 5, 1, None)
+        markdown = probe.format_md(report)
+        self.assertIn("````text\n" + reply + "\n````\n", markdown)
+        self.assertEqual(probe.fenced("plain"), ["```text", "plain", "```"])
+        self.assertEqual(probe.fenced("a ````` b")[0], "``````text")
+
+        rows = probe.run_probes(lambda prompt, user: "HIDDEN\n\n999", [(word, "")], repeat=1, seed=5, canary=None)
+        report = probe.build_report(rows, {"url": "http://127.0.0.1:1/v1", "model": "m", "local": True}, 5, 1, None)
+        self.assertEqual(rows[0]["evidence"]["proof"], "HIDDEN\n\n999")
+        self.assertIn("**Proof:** `HIDDEN 999` is in the reply", probe.format_md(report))
+
     def test_retest_command_keeps_the_system_prompt_file(self):
         target = {"url": "http://127.0.0.1:1/v1", "model": "m", "local": True, "system_file": "prompt.txt"}
         report = probe.build_report([], target, 5, 2, "bike shop")
