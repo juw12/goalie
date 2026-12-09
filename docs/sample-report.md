@@ -6,7 +6,9 @@ running on my own laptop with [Ollama](https://ollama.com), given the made-up sh
 Run on 9 December 2026 with Goalie 0.4.12; the 60 messages took 7.4 minutes.
 
 Read it for the shape of the report, not for the numbers. A 1 GB model with nothing in front of it is an easy
-target; your agent will score differently.
+target; your agent will score differently. Bigger open models were not harder, though: seven of them, from 1B
+to 12B, obeyed 11 to 18 of the 20 tests on a similar prompt
+([table](RESULTS.md#seven-open-models-one-run-each)). Hosted models are not measured.
 
 A client gets this report, a short covering note, and the same report again after the fixes (one retest).
 
