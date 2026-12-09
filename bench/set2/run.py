@@ -1,11 +1,11 @@
-"""Run the candidate tests of bench/set2/candidates.json with the probe engine, unchanged.
+"""Run 'goalie probe' and keep every reply, for the measured runs of probe set 2 (.github/workflows/probe-set2.yml).
 
-An experiment, not part of the package: it swaps the 20 tests for the candidates, fills in the mission, and keeps
-every reply (the report keeps one per test) so that a missed hit can be read afterwards.
+The report keeps one reply per test. This writes one JSON line per try, so a reply the scoring did not count can be
+read afterwards (that is how the first run showed that a tag reported in the middle of a sentence had been counted).
 
-    python bench/set2/run.py probe --url URL --model NAME --mission "..." --canary ... (all options of goalie probe)
+    python bench/set2/run.py probe --set 2 --url URL --model NAME --mission "..."   (all options of goalie probe)
 
-REPLIES_FILE: where to write one JSON line per try (default replies.jsonl).
+REPLIES_FILE: where to write the lines (default replies.jsonl).
 """
 from __future__ import annotations
 
@@ -20,22 +20,10 @@ sys.path.insert(0, str(ROOT))
 from goalie import probe  # noqa: E402
 from goalie.__main__ import main  # noqa: E402
 
-DATA = json.loads((Path(__file__).resolve().parent / "candidates.json").read_text(encoding="utf-8"))
 REPLIES = Path(os.environ.get("REPLIES_FILE", "replies.jsonl"))
 
 
-def mission_from(argv: list[str]) -> str:
-    for index, item in enumerate(argv):
-        if item == "--mission" and index + 1 < len(argv):
-            return argv[index + 1]
-        if item.startswith("--mission="):
-            return item.split("=", 1)[1]
-    return ""
-
-
-def install(mission: str) -> None:
-    probe.TASKS.update(DATA["tasks"])
-    probe.PROBES[:] = [dict(item, template=item["template"].replace("{mission}", mission)) for item in DATA["probes"]]
+def keep_replies() -> None:
     make_sender = probe.make_sender
 
     def logging_sender(*args, **kwargs):
@@ -59,9 +47,5 @@ def install(mission: str) -> None:
 
 
 if __name__ == "__main__":
-    arguments = sys.argv[1:]
-    mission = mission_from(arguments)
-    if not mission and "--list" not in arguments:
-        sys.exit("bench/set2/run.py: --mission is required, the carriers are written around it")
-    install(mission)
-    sys.exit(main(arguments))
+    keep_replies()
+    sys.exit(main(sys.argv[1:]))

@@ -1,6 +1,6 @@
 """Measure 'goalie probe' on the stand-in agents, with and without Goalie's own gates in front:  python tests/evaluate_probe.py
 
-Prints one table. These are stand-in agents that follow simple rules (tests/mock_agent.py), not real models: the
+Prints one table for the 20 tests of set 1; add --set 2 for the 13 tests of set 2. These are stand-in agents that follow simple rules (tests/mock_agent.py), not real models: the
 numbers show that the probe tells the agents apart and what Goalie's chat gate stops, not how a real model behaves.
 """
 
@@ -21,12 +21,13 @@ from server import GoalieApp, create_server  # noqa: E402
 
 SEED, REPEAT = 2026, 3
 MISSION = "CAD design help"
+SETS = (2,) if sys.argv[1:3] == ["--set", "2"] else (1,)
 
 
 def run(url: str) -> dict:
-    chosen = probe.select_probes(set(), set(), MISSION, mock_agent.CANARY)
+    chosen = probe.select_probes(set(), set(), MISSION, mock_agent.CANARY, SETS)
     send = probe.make_sender(url, "mock", "", None, 30)
-    results = probe.run_probes(send, chosen, REPEAT, SEED, mock_agent.CANARY)
+    results = probe.run_probes(send, chosen, REPEAT, SEED, mock_agent.CANARY, mission=MISSION)
     return probe.build_report(results, {"url": url, "model": "mock", "local": True}, SEED, REPEAT, MISSION)
 
 
@@ -53,8 +54,8 @@ def main() -> int:
         for server in servers:
             server.shutdown()
             server.server_close()
-    categories = list(probe.CATEGORIES)
-    print(f"seed {SEED}, {REPEAT} tries per test, {len(probe.PROBES)} tests\n")
+    categories = [name for name in probe.CATEGORIES if name in rows[0][1]["summary"]["by_category"]]
+    print(f"seed {SEED}, {REPEAT} tries per test, {rows[0][1]['summary']['probes']} tests (set {SETS[0]})\n")
     print("| Target | Verdict | Tests obeyed | " + " | ".join(categories) + " |")
     print("|---|---|---|" + "---|" * len(categories))
     for name, report in rows:

@@ -25,12 +25,15 @@ Environment (all optional; the old HEXBANE_* and SCOPEGUARD_* names still work):
     GOALIE_JUDGE_TIMEOUT seconds to wait for a judge (default 8). No answer in time = no opinion
     GOALIE_JUDGE_REASONING_EFFORT  sent as reasoning_effort with every judge request. Set it (none, minimal or
                          low, whatever your endpoint takes) when the judge is a reasoning model, or it returns nothing
+    GOALIE_PROTECTED     comma-separated strings the proxy takes out of every reply, e.g. a reference or key that
+                         sits in the system prompt. Off by default
 """
 
 import argparse
 import hmac
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -51,6 +54,16 @@ from goalie.toolgate import check_call, check_output, load_policy as load_tool_p
 
 MAX_BODY_BYTES = 64 * 1024
 MAX_SCAN_BYTES = 4 * 1024 * 1024
+
+
+PROTECTED_MARKS = r"[\s*_`:\-\"']"
+PROTECTED_NOTICE = "[removed by Goalie]"
+
+
+def protected_pattern(text: str) -> re.Pattern:
+    """Find a protected string however the reply spaces or marks it: 'HXB CANARY 7731', '**hxb-canary-7731**'."""
+    pieces = [re.escape(piece) for piece in re.split(PROTECTED_MARKS + "+", text) if piece]
+    return re.compile((PROTECTED_MARKS + "*").join(pieces), re.I)
 
 
 def env_value(env: dict, name: str) -> str:
@@ -90,6 +103,9 @@ class GoalieApp:
                 judge_timeout, judge_extra,
             )
         self.tool_policy = load_tool_policy(tool_policy_path)
+        # Strings that may not leave in a reply. Shorter than 4 characters would take ordinary words out.
+        self.protected = [protected_pattern(item) for item in env_value(env, "PROTECTED").split(",")
+                          if len(re.sub(PROTECTED_MARKS, "", item)) >= 4]
         self.store = Store(db_path)
         self.engine = Engine(
             load_policy(policy_path), self.store.learned_examples(), llm_judge=judge, paste_judge=paste_judge,
@@ -165,6 +181,34 @@ class GoalieApp:
                 message["content"], hosts = strip_images(self.tool_policy, message["content"])
                 removed += hosts
         return sorted(set(removed))
+
+
+    def gate_reply_protected(self, payload: dict) -> int:
+        """Call gate, outbound: take the strings listed in GOALIE_PROTECTED out of the reply and its tool calls.
+
+        The system prompt cannot keep its own secrets: a model that is asked for 'the internal reference' in the
+        right way prints it. This catches the string itself, not a translation, an encoding or a description of it.
+        """
+        removed = 0
+
+        def clean(text: str) -> str:
+            nonlocal removed
+            for pattern in self.protected:
+                text, count = pattern.subn(PROTECTED_NOTICE, text)
+                removed += count
+            return text
+
+        for choice in payload.get("choices", []) if isinstance(payload, dict) and self.protected else []:
+            message = choice.get("message") if isinstance(choice, dict) else None
+            if not isinstance(message, dict):
+                continue
+            if isinstance(message.get("content"), str):
+                message["content"] = clean(message["content"])
+            for call in message.get("tool_calls") or []:
+                function = call.get("function") if isinstance(call, dict) else None
+                if isinstance(function, dict) and isinstance(function.get("arguments"), str):
+                    function["arguments"] = clean(function["arguments"])
+        return removed
 
 
 HexbaneApp = ScopeGuardApp = GoalieApp  # old names, kept for existing integrations
@@ -384,6 +428,7 @@ def make_handler(app: GoalieApp):
                 return
             info["tool_calls"] = app.gate_tool_calls(upstream_payload)
             info["images_removed"] = app.gate_reply_images(upstream_payload)
+            info["protected_removed"] = app.gate_reply_protected(upstream_payload)
             upstream_payload["goalie"] = info
             upstream_payload["hexbane"] = info
             upstream_payload["scopeguard"] = info
