@@ -5,6 +5,13 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.13 (2026-12-09): The probe report keeps its code blocks whole; seven open models measured
+
+- Fixed: the markdown report of `goalie probe` broke when a reply held a code block (the rest of the report came out as code) or when the proof ran over a line break. Both are kept whole now.
+- New: a sample report of the done-for-you agent test, a real run against a small open model: docs/sample-report.md.
+- Measured: the 20 probe tests on seven open models from 1B to 12B, one run each. On their own they obeyed 11 to 18 of 20 tests. Behind the proxy 0 of 20, and there the proxy answered every try itself, so no model saw the messages. The table is in docs/RESULTS.md; the workflow model-table.yml repeats the run.
+- No rule changed. Findings are the same as in 0.4.12.
+
 ## 0.4.12 (2026-12-04): On the GitHub Marketplace; a release marks itself as Latest
 
 - Goalie scan is listed on the GitHub Marketplace: https://github.com/marketplace/actions/goalie-scan. The README, also the one shown on PyPI, links to it.
