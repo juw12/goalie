@@ -18,7 +18,7 @@
 #endif
 
 [Setup]
-AppId={{E81247BA-698B-569E-A6DE-E1E1C366EEFB}
+AppId={{AD3CB598-84B7-5599-B540-69205AFC13C8}
 AppName=Goalie
 AppVersion={#AppVersion}
 AppVerName=Goalie {#AppVersion}
