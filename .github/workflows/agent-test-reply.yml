@@ -1,0 +1,67 @@
+# The first reply to a request made with the "Agent test request" form.
+#
+# A team that asks should not wait until the maintainer is at his desk. When an issue with the label
+# `agent-test` is opened, this posts one fixed reply: keep keys out of the public issue, the three things to
+# get ready, what the report looks like, the price, and the command to run the same 20 tests themselves.
+# The words are in .github/agent-test-reply.md; change them there.
+#
+# It answers once per issue (a hidden marker in the comment is looked for first). It sends nothing outside
+# this repository, reads nothing from the issue but its number, and promises nothing the README does not.
+# To switch it off: Actions -> this workflow -> "Disable workflow".
+# By hand ("Run workflow"): prints the reply for an issue number on the run's summary page and posts nothing.
+name: Agent test request - first reply
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to show the reply for (nothing is posted)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-test-reply-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.issue.labels.*.name, 'agent-test')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/agent-test-reply.md
+          sparse-checkout-cone-mode: false
+
+      - name: Write the reply
+        run: |
+          case "$ISSUE" in
+            ''|*[!0-9]*) echo "Not an issue number: $ISSUE"; exit 1 ;;
+          esac
+          count="$(gh issue list --repo "$GITHUB_REPOSITORY" --label agent-test --state all --limit 500 \
+            --json number --jq length)"
+          if [ "$count" -lt 1 ]; then count=1; fi
+          sed "s/{count}/$count/" .github/agent-test-reply.md > reply.md
+          cat reply.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post it, once
+        if: github.event_name == 'issues'
+        run: |
+          already="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
+            --jq '[.[] | select(.body | contains("<!-- agent-test-first-reply -->"))] | length')"
+          if [ "$already" != "0" ]; then
+            echo "Issue $ISSUE has its first reply already."
+            exit 0
+          fi
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file reply.md
