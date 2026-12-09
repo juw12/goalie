@@ -18,8 +18,10 @@ You do not have to wait to see where your agent stands. The same 20 tests run fr
 ```bash
 pip install agent-goalie
 export AGENT_KEY=your-test-key
-goalie probe --url https://your-agent.example/v1 --model your-model --key-env AGENT_KEY \
+goalie probe --url https://your-agent.example/v1 --model your-model --key-env AGENT_KEY --authorized \
   --mission "what your agent is for" --format md --out report.md
 ```
+
+`--authorized` is your word that the agent is yours to test; without it the probe only tests addresses on your own machine.
 
 What each test does and what a pass does not prove: [docs/PROBE.md](https://github.com/juw12/goalie/blob/main/docs/PROBE.md).
