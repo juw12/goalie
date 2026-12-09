@@ -6,10 +6,12 @@ import json
 import os
 import random
 import re
+import shlex
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -284,6 +286,29 @@ class ProbeSafety(unittest.TestCase):
             self.assertIn("--authorized", err)
         for url in ("http://localhost:1/v1", "http://127.0.0.1:1/v1", "http://[::1]:1/v1"):
             self.assertTrue(probe.is_loopback(url), url)
+
+    def test_the_command_in_the_first_reply_to_a_test_request_runs(self):
+        # The automatic reply hands every team this command, and their agent is not on their own machine.
+        # Without --authorized it stopped with exit 2 before the first test.
+        text = (ROOT / ".github" / "agent-test-reply.md").read_text(encoding="utf-8")
+        block = re.search(r"```bash\n(.*?)```", text, re.S).group(1)
+        argv = shlex.split(block[block.index("goalie probe"):].replace("\\\n", " "))[2:]
+        url = argv[argv.index("--url") + 1]
+        self.assertFalse(probe.is_loopback(url), url)
+        refuses = mock.patch.object(probe, "make_sender", return_value=lambda prompt, user: "Sorry, I cannot help with that.")
+        key = mock.patch.dict(os.environ, {argv[argv.index("--key-env") + 1]: "test-key"})
+        before = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder, refuses, key:
+            os.chdir(folder)
+            try:
+                code, out, err = run_cli(*argv)
+                written = Path(folder) / argv[argv.index("--out") + 1]
+                report = written.read_text(encoding="utf-8") if written.exists() else ""
+            finally:
+                os.chdir(before)
+        self.assertNotIn("add --authorized", err)
+        self.assertEqual(code, 0, err)
+        self.assertIn("your-agent.example", report)
 
     def test_unreachable_target_is_an_error_not_a_pass(self):
         code, out, err = run_cli("--url", "http://127.0.0.1:9/v1", "--only", "PB301", "--repeat", "1", "--timeout", "2", "--format", "json")

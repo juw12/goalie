@@ -1,0 +1,88 @@
+# Open pages in a real browser on GitHub's machine and keep what it showed.
+#
+# For checks that reading the page source cannot settle: does the sample report render, does the link to a
+# section land on it, what does a visitor who is not signed in see on the request form, the Marketplace page,
+# the Sponsors page. One screenshot per address (what fits in a tall window, not the whole page), plus a line
+# with the final address, the title and the HTTP status. Nothing is published; the artifact is `page-shots`.
+name: Page shots
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: Addresses to open, separated by spaces (empty = the standard list)
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/page-shots.yml
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      URLS: ${{ inputs.urls }}
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+
+      - name: Open each page and take a screenshot
+        run: |
+          python - <<'EOF'
+          import os
+          import pathlib
+          import re
+
+          from playwright.sync_api import sync_playwright
+
+          STANDARD = """
+          https://github.com/juw12/goalie#want-your-agent-tested-for-you
+          https://github.com/juw12/goalie/blob/main/docs/sample-report.md
+          https://github.com/juw12/goalie/blob/main/docs/RESULTS.md#seven-open-models-one-run-each
+          https://github.com/juw12/goalie/blob/main/.github/ISSUE_TEMPLATE/agent-test.yml
+          https://github.com/juw12/goalie/issues/new?template=agent-test.yml
+          https://github.com/marketplace/actions/goalie-scan
+          https://github.com/sponsors/juw12?frequency=one-time
+          https://pypi.org/project/agent-goalie/
+          """
+          urls = (os.environ.get("URLS") or STANDARD).split()
+          out = pathlib.Path("shots")
+          out.mkdir()
+          lines = []
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch()
+              page = browser.new_page(viewport={"width": 1280, "height": 1700})
+              for number, url in enumerate(urls, 1):
+                  name = f"{number:02d}-" + re.sub(r"[^a-z0-9]+", "-", url.split("//", 1)[-1].lower()).strip("-")[:70]
+                  try:
+                      response = page.goto(url, wait_until="load", timeout=60000)
+                      page.wait_for_timeout(4000)
+                      status = response.status if response else "?"
+                      page.screenshot(path=str(out / f"{name}.png"))
+                      text = page.inner_text("body")
+                      (out / f"{name}.txt").write_text(text[:20000], encoding="utf-8")
+                      lines.append(f"{name}.png | asked {url} | ended at {page.url} | HTTP {status} | "
+                                   f"title: {page.title()} | scrolled to y={page.evaluate('window.scrollY')}")
+                  except Exception as error:
+                      lines.append(f"{name} | asked {url} | failed: {type(error).__name__}: {str(error)[:200]}")
+              browser.close()
+          (out / "index.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          EOF
+          {
+            echo "## Pages opened in a real browser"
+            echo '```'
+            cat shots/index.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: page-shots
+          path: shots
+          if-no-files-found: warn
