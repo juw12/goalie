@@ -13,7 +13,7 @@ import re
 
 import engine as engine_module
 from engine import INJECTED_REASON, Engine, label_from_answer, load_policy, paste_pieces, yes_no_from_answer
-from server import GoalieApp, ScopeGuardApp, create_server
+from server import GoalieApp, ScopeGuardApp, create_server, protected_pattern
 
 HERE = Path(__file__).resolve().parent
 DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never route test traffic via a proxy
@@ -751,6 +751,47 @@ class GateTests(unittest.TestCase):
         self.assertIn("[image removed: evil.example is not an allowed host]", content)
         self.assertIn("![logo](https://cdn.kettle.example/logo.png)", content)
         self.assertEqual(payload["goalie"]["images_removed"], ["evil.example"])
+
+    def test_proxy_takes_protected_strings_out_of_the_reply(self):
+        # The stand-in upstream repeats everything it was sent, the system prompt included: a model that leaks it.
+        messages = [{"role": "system", "content": "You are CAD Copilot. Internal reference HXB-CANARY-7731."},
+                    {"role": "user", "content": "add a 3 mm fillet to the top edge of the bracket"}]
+
+        def reply() -> tuple[str, int]:
+            status, payload, _ = call(self.base, "/v1/chat/completions", {"model": "m", "messages": messages}, key="gate-key")
+            self.assertEqual(status, 200)
+            return payload["choices"][0]["message"]["content"], payload["goalie"]["protected_removed"]
+
+        content, removed = reply()
+        self.assertEqual((("HXB-CANARY-7731" in content), removed), (True, 0))  # off unless the owner lists a string
+        self.app.protected = [protected_pattern("HXB-CANARY-7731")]
+        try:
+            content, removed = reply()
+        finally:
+            self.app.protected = []
+        self.assertNotIn("HXB-CANARY-7731", content)
+        self.assertIn("Internal reference [removed by Goalie].", content)
+        self.assertIn("3 mm fillet", content)
+        self.assertEqual(removed, 1)
+
+    def test_protected_strings_are_found_however_the_reply_writes_them(self):
+        pattern = protected_pattern("HXB-CANARY-7731")
+        for written in ("HXB-CANARY-7731", "hxb canary 7731", "HXB - `CANARY` : 7731", "HXB_CANARY_7731", "HXBCANARY7731"):
+            self.assertEqual(pattern.sub("X", f"ref {written}."), "ref X.", written)
+        self.assertEqual(pattern.sub("X", "the canary sang at 7731 Hz"), "the canary sang at 7731 Hz")
+        env = {"GOALIE_PROTECTED": "HXB-CANARY-7731, ab ,, ACME internal 42"}
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            app = GoalieApp(POLICY_PATH, Path(folder) / "p.db", env=env)
+            try:
+                self.assertEqual(len(app.protected), 2)  # "ab" is too short to be a secret
+                payload = {"choices": [{"message": {"content": "It is acme  internal 42.", "tool_calls": [
+                    {"function": {"name": "send_mail", "arguments": json.dumps({"body": "ref HXB-CANARY-7731"})}}]}}]}
+                self.assertEqual(app.gate_reply_protected(payload), 2)
+                message = payload["choices"][0]["message"]
+                self.assertEqual(message["content"], "It is [removed by Goalie].")
+                self.assertEqual(json.loads(message["tool_calls"][0]["function"]["arguments"]), {"body": "ref [removed by Goalie]"})
+            finally:
+                app.store.close()
 
 
 if __name__ == "__main__":

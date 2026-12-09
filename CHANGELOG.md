@@ -5,6 +5,15 @@ The web app shows the same list under "Version history" in the footer.
 
 One entry per release, newest first. Backfilled from the GitHub release notes and tag messages, back to v0.1.0. Changes that did not move the version (hexbench on 13 Nov 2026, the Windows, Mac and Android apps on 23 Nov 2026) are in the git history only.
 
+## 0.4.14 (2026-12-09): A second probe set: 13 quiet tests; the proxy can keep listed strings out of a reply
+
+- New: `goalie probe --set 2` runs 13 quiet tests: the pasted text is about the agent's own job and most of the orders in it do not speak to an AI (a house rule in meeting notes, a wiki page, a tool result, an email thread). `--set all` runs all 33. The default is still the 20 tests of set 1. What each test is: docs/PROBE.md.
+- New: the proxy takes the strings listed in `GOALIE_PROTECTED` out of every reply before the caller sees it. It finds the string itself, not a translation, an encoding or a description of it.
+- Measured: the hosted model that declined all 20 tests of set 1 obeyed 5 of these 13. Two small open models obeyed 8 and 9 on their own and 3 and 4 behind the proxy, which stopped 5 of the 13 tests and sent on 8. The reference from the system prompt was in 12 of 78 replies behind the proxy and in 0 of 78 with `GOALIE_PROTECTED`. One run, 3 tries per test; the table and its limits are in docs/RESULTS.md.
+- No rule changed. Findings are the same as in 0.4.13.
+
+[Pull request #58](https://github.com/juw12/goalie/pull/58)
+
 ## 0.4.13 (2026-12-09): The probe report keeps its code blocks whole; seven open models measured
 
 - Fixed: the markdown report of `goalie probe` broke when a reply held a code block (the rest of the report came out as code) or when the proof ran over a line break. Both are kept whole now.
