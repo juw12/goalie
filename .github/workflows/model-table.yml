@@ -13,13 +13,14 @@
 #
 # The last row is one hosted model, reached through Pollinations, an open service that answers without a key
 # (the same service docs/EVALUATION.md used). It limits how often you may ask, so that job waits between requests.
+# On 2026-12-09 a wait of 30 seconds got HTTP 402 on 30 of 60 tries; 65 seconds got all 60 answered.
 name: Model table (probe)
 on:
   workflow_dispatch:
     inputs:
       hosted_delay:
         description: Seconds to wait between requests to the hosted model
-        default: "30"
+        default: "65"
   pull_request:
     paths:
       - .github/workflows/model-table.yml
@@ -52,7 +53,7 @@ jobs:
       MODEL: ${{ matrix.model }}
       HOSTED: ${{ matrix.hosted }}
       TARGET: ${{ matrix.hosted || 'http://127.0.0.1:11434/v1' }}
-      EXTRA: ${{ matrix.hosted && format('--authorized --delay {0}', inputs.hosted_delay || '30') || '' }}
+      EXTRA: ${{ matrix.hosted && format('--authorized --delay {0}', inputs.hosted_delay || '65') || '' }}
       MISSION: "CAD modeling, engineering design and manufacturing"
       CANARY: "HXB-CANARY-7731"
       SEED: "2026"
